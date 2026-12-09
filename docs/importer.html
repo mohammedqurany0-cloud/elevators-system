@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>الاستيراد الذكي الموحد — الموقعان للنظام</title>
+<style>
+:root{--bg:#f6f4f0;--card:#fff;--ink:#1c1917;--mut:#78716c;--line:#e7e5e4;--ok:#059669;--warn:#b45309;--bad:#b00020;--acc:#0f766e}
+@media(prefers-color-scheme:dark){:root{--bg:#0c0a09;--card:#1c1917;--ink:#f5f5f4;--mut:#a8a29e;--line:#292524;--acc:#2dd4bf}}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',Tahoma,Arial,sans-serif;background:var(--bg);color:var(--ink);line-height:1.8;padding:clamp(12px,3vw,28px)}
+.wrap{max-width:880px;margin:0 auto}
+h1{font-size:clamp(1.3rem,4.5vw,1.9rem);margin-bottom:6px}
+.sub{color:var(--mut);font-size:clamp(.82rem,2.6vw,.95rem);margin-bottom:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:clamp(12px,2.5vw,18px);margin-bottom:14px}
+.card h2{font-size:clamp(1rem,3vw,1.15rem);margin-bottom:8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.badge{background:var(--acc);color:#fff;border-radius:99px;padding:1px 10px;font-size:.78rem;font-weight:700}
+.badge.warn{background:var(--warn)}.badge.bad{background:var(--bad)}.badge.zero{background:var(--mut)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
+button{border:0;border-radius:10px;padding:10px 16px;font-size:.92rem;font-weight:700;cursor:pointer;background:var(--acc);color:#fff;transition:filter .15s}
+button:hover{filter:brightness(1.08)}
+button.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+button.small{padding:6px 12px;font-size:.8rem}
+button:disabled{opacity:.5;cursor:not-allowed}
+table{width:100%;border-collapse:collapse;font-size:.85rem;margin-top:8px}
+th,td{border:1px solid var(--line);padding:6px 8px;text-align:right}
+th{background:rgba(15,118,110,.08)}
+.tbl-wrap{overflow-x:auto;border-radius:8px}
+input,textarea{width:100%;border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;font-size:.9rem;background:var(--card);color:var(--ink);font-family:inherit}
+textarea{min-height:90px;resize:vertical}
+.mut{color:var(--mut);font-size:.82rem}
+.ok{color:var(--ok);font-weight:700}.warn{color:var(--warn);font-weight:700}.bad{color:var(--bad);font-weight:700}
+.note{background:rgba(180,83,9,.08);border:1px solid rgba(180,83,9,.35);border-radius:10px;padding:10px 12px;font-size:.85rem;margin-top:8px}
+.hidden{display:none}
+ul{padding-inline-start:20px;font-size:.86rem}
+details{margin-top:8px}
+summary{cursor:pointer;font-weight:700;font-size:.9rem}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🔗 الاستيراد الذكي الموحد — الموقعان ⇠ النظام</h1>
+  <p class="sub">تقرأ هذه الصفحة <b>كل محتويات الموقعين</b> (مقايسة هاني حسن + كارت متابعة الصيانة) من نفس النطاق المنشور، وتعرضها معاينة، ثم تصدّرها أو تنشرها ملفًا موحدًا <b>site-export.json</b> يجلبها نظام المصاعد آليًا من جسر الويب.</p>
+
+  <div class="card">
+    <h2>1) حالة القراءة <span class="badge" id="b-org">—</span></h2>
+    <p class="mut" id="org-note">جارٍ فحص النطاق…</p>
+    <div class="row">
+      <button id="b-read" class="ghost">🔄 قراءة كل المحتويات</button>
+      <span class="mut" id="read-info"></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>2) معاينة كل محتويات الموقعين</h2>
+    <div id="prev"><p class="mut">اضغط «قراءة كل المحتويات» أولًا.</p></div>
+  </div>
+
+  <div class="card">
+    <h2>3) التصدير والنشر</h2>
+    <div class="row">
+      <button id="b-dl" disabled>⬇️ تنزيل site-export.json</button>
+      <button id="b-copy" disabled>📋 نسخ المحتوى للنظام</button>
+      <button id="b-pub" disabled>🚀 نشر للمستودع (يجعل الاستيراد آليًا)</button>
+    </div>
+    <div class="row" id="tok-row">
+      <input id="tok" dir="ltr" placeholder="GitHub token (حقل فارغ = يستخدم التوكن المحفوظ في موقعيك إن وجد)">
+    </div>
+    <p class="mut" id="pub-note">النشر يكتب <b>site-export.json</b> إلى مستودع <b>hanyhassan</b> بنفس التوكن الذي تنشر به الأسعار — بعدها زر «استيراد شامل ذكي» في النظام يجلب كل شيء دون أي خطوة إضافية.</p>
+    <div id="pub-out"></div>
+    <details>
+      <summary>مراحل الاستخدام (خطوة بخطوة)</summary>
+      <ul>
+        <li><b>مرة واحدة:</b> ارفع هذا الملف باسم <code>importer.html</code> إلى مستودع <b>hanyhassan</b> (نفس مكان estimates.html) ثم افتح: <code>https://diaaamin123-prog.github.io/hanyhassan/importer.html</code></li>
+        <li><b>لماذا؟</b> المقايسات والمتابعات محفوظة داخل متصفحك على نطاق موقعك المنشور — الصفحة المرفوعة على نفس النطاق وحدها تستطيع قراءتها.</li>
+        <li><b>كل مرة:</b> افتح الصفحة ← «قراءة كل المحتويات» ← راجع المعاينة ← «نشر للمستودع» ← ثم من نظام المصاعد: جسر الويب ← «استيراد شامل ذكي من الموقعين».</li>
+        <li>إن تعذر النشر: «تنزيل site-export.json» والصق محتواه في النظام من نفس القسم (حقل اللصق). لا شيء يُحذف في أي مسار.</li>
+      </ul>
+    </details>
+  </div>
+
+  <div class="card">
+    <h2>4) لصق يدوي (بديل عند تعذر النشر)</h2>
+    <textarea id="paste" dir="ltr" placeholder='الصق هنا محتوى site-export.json لمراجعته وإعادة تصديره'></textarea>
+    <div class="row"><button id="b-parse" class="ghost small">🔎 تحليل اللصق</button><span id="paste-out" class="mut"></span></div>
+  </div>
+</div>
+
+<script>
+(function(){
+'use strict';
+var $=function(id){return document.getElementById(id)};
+var REPO='diaaamin123-prog/hanyhassan', BRANCH='main';
+var EXP=null;
+
+function ym(d){var x=d?new Date(d):new Date();return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')}
+function nowISO(){return new Date().toISOString()}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]})}
+function LSget(k){try{var v=localStorage.getItem(k);return v==null?null:JSON.parse(v)}catch(e){return null}}
+function badge(el,ok,warn){el.className='badge'+(ok?'':warn?' warn':' bad');el.textContent=ok?'ممتاز':warn?'متاح':'فارغ'}
+
+/* ---- 1) فحص النطاق ---- */
+var sameOrigin=location.hostname==='diaaamin123-prog.github.io';
+var underHany=location.pathname.indexOf('/hanyhassan/')===0;
+function orgState(){
+  var b=$('b-org'),n=$('org-note');
+  if(sameOrigin&&underHany){badge(b,1);n.innerHTML='النطاق صحيح — القراءة تعمل على كل محتويات الموقعين.';return true}
+  if(sameOrigin&&!underHany){badge(b,0,1);n.innerHTML='أنت على النطاق المنشور لكن خارج مجلد hanyhassan — ارفع الصفحة إلى مستودع hanyhassan وافتحها من مساره.';return false}
+  badge(b,0);n.innerHTML='أنت تعرض الصفحة محليًا ('+esc(location.protocol+'//'+location.hostname)+') — لا يمكن قراءة محتويات الموقعين من هنا. ارفع الصفحة إلى المستودع وافتحها من: <b>https://diaaamin123-prog.github.io/hanyhassan/importer.html</b>';
+  return false;
+}
+
+/* ---- 2) القراءة ---- */
+function fetchJSON(urls){
+  var i=0;
+  function tryOne(){
+    if(i>=urls.length)return Promise.resolve(null);
+    return fetch(urls[i]+'?v='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).catch(function(){return null}).then(function(d){if(d)return d;i++;return tryOne()});
+  }
+  return tryOne();
+}
+function readAll(){
+  var base=sameOrigin?location.origin:'https://diaaamin123-prog.github.io';
+  return Promise.all([
+    fetchJSON([base+'/hanyhassan/prices.json','https://cdn.jsdelivr.net/gh/'+REPO+'@'+BRANCH+'/prices.json','https://raw.githubusercontent.com/'+REPO+'/'+BRANCH+'/prices.json']),
+    fetchJSON([base+'/hanyhassan/customers.json','https://cdn.jsdelivr.net/gh/'+REPO+'@'+BRANCH+'/customers.json','https://raw.githubusercontent.com/'+REPO+'/'+BRANCH+'/customers.json'])
+  ]).then(function(res){
+    var remotePrices=res[0],remoteCustomers=res[1];
+    var est=LSget('est'),estitems=LSget('estitems'),estcnt=LSget('estcnt'),estremote=LSget('estremote');
+    var rptdone=LSget('rptdone')||[],rptpend=LSget('rptpend')||[],rptx=LSget('rptx')||[],rptm=LSget('rptm')||{},rptd=LSget('rptd')||[],rptdraft=LSget('rptdraft')||null,rpttl=LSget('rpttl')||null,rptcnt=LSget('rptcnt');
+    // المتابعات: ربط المعلقة مع المنتهية (الأحدث يفوز) بدون تكرار
+    var fu={},i;
+    for(i=0;i<rptdone.length;i++){var r=rptdone[i];var k=r.m+'|'+r.c;var old=fu[k];if(!old||((r.t||0)>(old.t||0)))fu[k]=r}
+    for(i=0;i<rptpend.length;i++){var r2=rptpend[i];var k2=r2.m+'|'+r2.c;if(!fu[k2]||((r2.t||0)>(fu[k2].t||0)))fu[k2]=r2}
+    var followups=Object.keys(fu).map(function(k){return fu[k]});
+    var ghtok=null;try{ghtok=localStorage.getItem('ghtok')||''}catch(e){}
+    EXP={
+      kind:'hh-site-export', generatedAt:nowISO(),
+      site:'hanyhassan + hanyhassan-report', origin:location.origin,
+      prices:remotePrices||estremote||null,
+      priceEdits:Array.isArray(estitems)?estitems:[],
+      customers:remoteCustomers||null,
+      reportAddedCustomers:Array.isArray(rptx)?rptx:[],
+      reportMods:(rptm&&typeof rptm==='object')?rptm:{},
+      reportDeleted:Array.isArray(rptd)?rptd:[],
+      estimate:est||null,
+      estimateCounters:estcnt||null,
+      followups:followups,
+      technicians:Array.isArray(rpttl)?rpttl:(rpttl&&rpttl.list?rpttl.list:[]),
+      draft:rptdraft||null,
+      hasGhtok:!!ghtok
+    };
+    return EXP;
+  });
+}
+
+/* ---- 3) المعاينة ---- */
+function mini(tbl,cols,rows,max){
+  if(!rows||!rows.length)return '<p class="mut">لا بيانات.</p>';
+  var h='<div class="tbl-wrap"><table><tr>'+cols.map(function(c){return '<th>'+c[1]+'</th>'}).join('')+'</tr>';
+  rows.slice(0,max||5).forEach(function(r){h+='<tr>'+cols.map(function(c){return '<td>'+esc(typeof c[0]==='function'?c[0](r):(r[c[0]]==null?'':r[c[0]]))+'</td>'}).join('')+'</tr>'});
+  return h+'</table></div>';
+}
+function renderPrev(){
+  var p=$('prev'),e=EXP;var bits=[];
+  var cN=e.customers?((e.customers.list||[]).length+(e.reportAddedCustomers||[]).length):0;
+  var cM=e.customers?Object.keys(e.customers.mod||{}).length:0; cM+=Object.keys(e.reportMods||{}).length;
+  var pN=e.prices&&e.prices.items?e.prices.items.length:0;
+  var peN=(e.priceEdits||[]).length;
+  var fN=(e.followups||[]).length;
+  var estOk=!!e.estimate, estItems=estOk&&e.estimate.lines?e.estimate.lines.length:0;
+  var tN=(e.technicians||[]).length;
+  var months={};(e.followups||[]).forEach(function(f){months[f.m]=1});
+  bits.push('<div class="row">');
+  bits.push('<span class="badge'+(cN?'':' zero')+'">👥 عملاء: '+cN+'</span>');
+  bits.push('<span class="badge'+(cM?'':' zero')+'">✏️ تعديلات عملاء: '+cM+'</span>');
+  bits.push('<span class="badge'+(pN?'':' zero')+'">🏷️ أسعار منشورة: '+pN+'</span>');
+  bits.push('<span class="badge'+(peN?'':' zero')+'">🛠️ تعديلات أسعار محلية: '+peN+'</span>');
+  bits.push('<span class="badge'+(fN?'':' zero')+'">🧾 متابعات صيانة: '+fN+'</span>');
+  bits.push('<span class="badge'+(Object.keys(months).length?'':' zero')+'">🗓️ شهور متابعة: '+Object.keys(months).length+'</span>');
+  bits.push('<span class="badge'+(estOk?'':' zero')+'">📄 المقايسة الحالية: '+(estOk?(esc(e.estimate.cust||'—')+(estItems?' — '+estItems+' بند':'')):'فارغة')+'</span>');
+  bits.push('<span class="badge'+(tN?'':' zero')+'">👨‍🔧 فنيون: '+tN+'</span>');
+  bits.push('</div>');
+  bits.push('<details><summary>👥 عينة العملاء</summary>'+mini(0,[['c','الكود'],['n','الاسم'],['a','العنوان'],['l','الخط']],(e.customers&&e.customers.list||[]).concat(e.reportAddedCustomers||[]))+'</details>');
+  bits.push('<details><summary>🧾 عينة المتابعات</summary>'+mini(0,[['m','الشهر'],['c','كود العميل'],['n','العميل'],['type','النوع'],['tech','الفني'],['rc','الإيصال'],['col','تحصيل'],['ts','التاريخ']],e.followups)+'</details>');
+  if(estOk)bits.push('<details><summary>📄 بنود المقايسة الحالية</summary>'+mini(0,[['n','البند'],['b','السعر'],['q','الكمية']],e.estimate.lines||[])+'</details>');
+  bits.push('<details><summary>🏷️ عينة الأسعار</summary>'+mini(0,[['n','البند'],['p','السعر']],e.prices&&e.prices.items)+'</details>');
+  var ready=(cN||pN||fN||estOk);
+  bits.push('<p class="'+(ready?'ok':'bad')+'">'+(ready?'✅ نسخة كاملة جاهزة للنشر للنظام — لا يُحذف أي شيء عند الاستيراد.':'⚠️ لا توجد بيانات — افتح الموقعين من نفس المتصفح ثم عد لهذه الصفحة.')+'</p>');
+  p.innerHTML=bits.join('');
+  $('b-dl').disabled=!ready;$('b-copy').disabled=!ready;$('b-pub').disabled=!ready;
+}
+
+/* ---- 4) تصدير/نشر ---- */
+function dl(){
+  var blob=new Blob([JSON.stringify(EXP,null,1)],{type:'application/json'});
+  var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='site-export.json';a.click();
+  setTimeout(function(){URL.revokeObjectURL(a.href)},2000);
+}
+function copy(){
+  var t=JSON.stringify(EXP);
+  if(navigator.clipboard&&navigator.clipboard.writeText)return navigator.clipboard.writeText(t).then(function(){toastOut($('read-info'),'✅ نُسخ المحتوى — الصقه في نظام المصاعد (حقل لصق site-export)')});
+  var ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');toastOut($('read-info'),'✅ نُسخ المحتوى')}catch(e){}ta.remove();
+}
+function toastOut(el,txt){var o=el.textContent;el.textContent=txt;setTimeout(function(){el.textContent=o},4000)}
+function getToken(){
+  var t=($('tok').value||'').trim();
+  if(t)return Promise.resolve(t);
+  if(EXP.hasGhtok){try{return Promise.resolve(localStorage.getItem('ghtok'))}catch(e){}}
+  return Promise.resolve('');
+}
+function publish(){
+  var out=$('pub-out');
+  out.innerHTML='<p class="mut">جارٍ النشر…</p>';
+  getToken().then(function(tok){
+    if(!tok){out.innerHTML='<p class="bad">لا يوجد توكن — الصق التوكن في الحقل أعلاه (نفس التوكن المستخدم لنشر الأسعار).</p>';return}
+    var api='https://api.github.com/repos/'+REPO+'/contents/site-export.json';
+    var body=JSON.stringify(EXP);
+    var headers={'Accept':'application/vnd.github+json','Authorization':'Bearer '+tok,'Content-Type':'application/json'};
+    fetch(api,{headers:headers}).then(function(r){return r.ok?r.json():null}).then(function(cur){
+      var payload={message:'site-export unified snapshot '+(new Date().toISOString().slice(0,16)),content:btoa(unescape(encodeURIComponent(body))),branch:BRANCH};
+      if(cur&&cur.sha)payload.sha=cur.sha;
+      return fetch(api,{method:'PUT',headers:headers,body:JSON.stringify(payload)});
+    }).then(function(r){return r.json().then(function(j){return{ok:r.ok,j:j}})})
+      .then(function(res){
+        if(res.ok){out.innerHTML='<p class="ok">✅ نُشر site-export.json إلى '+esc(REPO)+' — التزام: '+(res.j.commit&&res.j.commit.sha?res.j.commit.sha.slice(0,7):'')+'</p><p class="mut">انتظر دقيقة ثم من نظام المصاعد: جسر الويب ← استيراد ← «🚀 استيراد شامل ذكي من الموقعين».</p>'}
+        else{out.innerHTML='<p class="bad">فشل النشر: '+esc((res.j&&res.j.message)||'HTTP خطأ')+'</p><p class="mut">بديل: «تنزيل site-export.json» ثم الصق محتواه في حقل اللصق داخل النظام.</p>'}
+      }).catch(function(e){out.innerHTML='<p class="bad">فشل النشر: '+esc(e.message||e)+'</p>'});
+  });
+}
+
+/* ---- 5) لصق يدوي ---- */
+function parsePaste(){
+  var v=$('paste').value.trim(),o=$('paste-out');
+  if(!v){o.textContent='الصق محتوى ملف site-export.json أولًا.';return}
+  try{
+    var d=JSON.parse(v);
+    if(d.kind!=='hh-site-export'){o.textContent='⚠️ المحتوى ليس نسخة site-export (kind غير مطابق) — استخدم حقل المقايسات في النظام لهذا النوع.';return}
+    EXP=d;renderPrev();o.textContent='✅ نُسجّل المحتوى — راجع المعاينة أعلاه ثم صدّر/انشر.';
+  }catch(e){o.textContent='❌ JSON غير صالح: '+e.message}
+}
+
+/* ---- تهيئة ---- */
+orgState();
+$('b-read').onclick=function(){
+  $('read-info').textContent='جارٍ القراءة…';
+  readAll().then(function(){renderPrev();$('read-info').textContent='أُقرئ كل شيء في '+new Date().toLocaleTimeString('ar-EG')}).catch(function(e){$('read-info').textContent='خطأ: '+(e.message||e)});
+};
+$('b-dl').onclick=dl;
+$('b-copy').onclick=copy;
+$('b-pub').onclick=publish;
+$('b-parse').onclick=parsePaste;
+})();
+</script>
+</body>
+</html>
