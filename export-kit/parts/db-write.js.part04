@@ -1,0 +1,143 @@
+      const CRM_TABLES = { CrmLead: ['code', 'name', 'company', 'phone', 'source', 'status', 'assignedTo', 'customerId', 'note'], CrmOpportunity: ['code', 'title', 'leadId', 'customerId', 'stage', 'value', 'probability', 'expectedDate', 'note'], CrmInteraction: ['kind', 'partyType', 'partyId', 'partyName', 'direction', 'summary', 'at', 'by'], CrmTask: ['title', 'partyType', 'partyId', 'partyName', 'dueDate', 'done', 'doneAt', 'note', 'by'], CrmCampaign: ['name', 'channel', 'cost', 'leadsCount', 'wonCount', 'revenue', 'startAt', 'endAt', 'note'] };
+      const crmStages = { CrmLead: ['NEW', 'QUALIFIED', 'PROPOSAL', 'NEGOTIATION', 'WON', 'LOST'], CrmOpportunity: ['NEW', 'QUALIFY', 'QUOTE', 'NEGOTIATE', 'WON', 'LOST'] };
+      const op = String(a.op || '');
+      const tbl = String(a.table || '');
+      if (!CRM_TABLES[tbl]) throw new Error('جدول CRM غير معتمد: ' + tbl);
+      if (op === 'list') {
+        const rows = db.prepare('SELECT * FROM ' + tbl + ' ORDER BY updatedAt DESC LIMIT ?').all(Math.min(Number(a.limit) || 200, 500));
+        payload = { ok: true, op: 'list', table: tbl, rows, at: nowISO };
+      } else if (op === 'save') {
+        const r = a.row || {};
+        const cols = CRM_TABLES[tbl];
+        const id = String(r.id || tbl + '-' + Date.now().toString(36).toUpperCase() + Math.floor(Math.random() * 1000)).slice(0, 60);
+        const old = db.prepare('SELECT id FROM ' + tbl + ' WHERE id = ?').get(id);
+        if (tbl === 'CrmLead' || tbl === 'CrmOpportunity') {
+          const stg = String(r.status || r.stage || '').toUpperCase();
+          if (stg && !crmStages[tbl].includes(stg)) throw new Error('حالة غير معتمدة: ' + stg);
+        }
+        const get = (c) => { const v = r[c]; return v === undefined ? undefined : v; };
+        let n = 0;
+        if (old) {
+          const sets = []; const vals = [];
+          for (const c of cols) { const v = get(c); if (v !== undefined) { sets.push(c + ' = ?'); vals.push(v === null ? null : (typeof v === 'number' ? v : String(v).slice(0, 500))); } }
+          sets.push('updatedAt = ?'); vals.push(nowISO);
+          if (sets.length) { vals.push(id); db.prepare('UPDATE ' + tbl + ' SET ' + sets.join(', ') + ' WHERE id = ?').run(...vals); n = 1; }
+        } else {
+          const use = []; const qs = []; const vals = [];
+          use.push('id'); qs.push('?'); vals.push(id);
+          for (const c of cols) { const v = get(c); if (v !== undefined) { use.push(c); qs.push('?'); vals.push(v === null ? null : (typeof v === 'number' ? v : String(v).slice(0, 500))); } }
+          use.push('createdAt'); qs.push('?'); vals.push(nowISO);
+          use.push('updatedAt'); qs.push('?'); vals.push(nowISO);
+          db.prepare('INSERT INTO ' + tbl + ' (' + use.join(', ') + ') VALUES (' + qs.join(', ') + ')').run(...vals);
+          n = 1;
+        }
+        const row = db.prepare('SELECT * FROM ' + tbl + ' WHERE id = ?').get(id);
+        payload = { ok: true, op: 'save', table: tbl, id, row, changes: n, at: nowISO };
+      } else if (op === 'delete') {
+        const r = db.prepare('DELETE FROM ' + tbl + ' WHERE id = ?').run(String(a.id || '').slice(0, 60));
+        payload = { ok: r.changes > 0, op: 'delete', table: tbl, id: a.id, changes: r.changes, at: nowISO };
+      } else if (op === 'bulkStatus') { // تحديث المرحلة سريعًا (بطاقة تُسحب بين المراحل)
+        const stg = String(a.status || a.stage || '').toUpperCase();
+        if (!stg || !crmStages[tbl].includes(stg)) throw new Error('حالة غير معتمدة: ' + stg);
+        const col = tbl === 'CrmLead' ? 'status' : 'stage';
+        const r = db.prepare('UPDATE ' + tbl + ' SET ' + col + ' = ?, updatedAt = ? WHERE id = ?').run(stg, nowISO, String(a.id || '').slice(0, 60));
+        payload = { ok: r.changes > 0, op: 'bulkStatus', table: tbl, id: a.id, status: stg, changes: r.changes, at: nowISO };
+      } else throw new Error('عملية CRM غير صالحة: ' + op);
+      db.close();
+    } else if (action === 'autocheck-log') { // v123: سجل الفحص الآلي الموحد — عقود وفواتير (قرار AUTO/REVIEW مسبب)
+      const nowISO = new Date().toISOString();
+      db.exec('CREATE TABLE IF NOT EXISTS AutoCheckLog (id TEXT PRIMARY KEY, kind TEXT NOT NULL, targetId TEXT NOT NULL, code TEXT, at TEXT NOT NULL, decision TEXT NOT NULL, details TEXT, by TEXT NOT NULL)');
+      db.exec('CREATE INDEX IF NOT EXISTS IX_AutoCheck_kind ON AutoCheckLog(kind, at)');
+      if (Array.isArray(a.rows) && a.rows.length) {
+        const ins = db.prepare('INSERT OR REPLACE INTO AutoCheckLog (id, kind, targetId, code, at, decision, details, by) VALUES (?,?,?,?,?,?,?,?)');
+        let n = 0;
+        for (const r of a.rows.slice(0, 300)) {
+          if (!r.targetId || !r.kind) continue;
+          ins.run(String(r.id || 'AC-' + Date.now() + '-' + n).slice(0, 60), String(r.kind).slice(0, 20), String(r.targetId).slice(0, 60), String(r.code || '').slice(0, 40), String(r.at || nowISO).slice(0, 30), r.decision === 'AUTO' ? 'AUTO' : 'REVIEW', String(r.details || '').slice(0, 800), String(r.by || 'AUTO').slice(0, 60));
+          n++;
+        }
+        payload = { ok: true, op: 'autocheck-insert', inserted: n, at: nowISO };
+      } else if (a.list) {
+        const kind = a.kind ? String(a.kind).slice(0, 20) : null;
+        const rows = kind
+          ? db.prepare('SELECT * FROM AutoCheckLog WHERE kind = ? ORDER BY at DESC LIMIT ?').all(kind, Math.min(Number(a.list) || 50, 200))
+          : db.prepare('SELECT * FROM AutoCheckLog ORDER BY at DESC LIMIT ?').all(Math.min(Number(a.list) || 50, 200));
+        payload = { ok: true, op: 'autocheck-list', rows, at: nowISO };
+      } else throw new Error('وسائط autocheck-log غير صالحة (rows أو list)');
+      db.close();
+    } else if (action === 'userPerms') { // v123: صلاحيات دقيقة لكل مستخدم — JSON في عمود permissions الموجود
+      const nowISO = new Date().toISOString();
+      const uname = String(a.username || '').trim();
+      if (!uname) throw new Error('اسم المستخدم مطلوب');
+      const u = db.prepare('SELECT id, username FROM User WHERE username = ?').get(uname);
+      if (!u) throw new Error('المستخدم غير موجود: ' + uname);
+      if (a.permissions === null || a.clear) {
+        db.prepare('UPDATE User SET permissions = NULL WHERE username = ?').run(uname);
+        payload = { ok: true, op: 'perms-clear', username: uname, at: nowISO };
+      } else {
+        const perms = a.permissions && typeof a.permissions === 'object' ? a.permissions : null;
+        if (!perms || Object.keys(perms).length > 50) throw new Error('خريطة صلاحيات غير صالحة');
+        db.prepare('UPDATE User SET permissions = ? WHERE username = ?').run(JSON.stringify(perms), uname);
+        payload = { ok: true, op: 'perms-set', username: uname, permissions: perms, at: nowISO };
+      }
+      db.close();
+    } else if (action === 'normalizeDates') { // v123: تسوية التواريخ بصيغة يوم-فقط إلى ISO كامل — prisma يرفض "YYYY-MM-DD" في أعمدة DateTime بخطأ Conversion failed؛ يحمي أي بيانات واردة من استيراد خارجي
+      const nowISO = new Date().toISOString();
+      let fixed = 0; const touched = [];
+      const tables = db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite%'").all().map((r) => r.name);
+      for (const T of tables) {
+        let cols; try { cols = db.prepare('PRAGMA table_info("' + T + '")').all(); } catch (e2) { continue; }
+        for (const c of cols) {
+          const ty = String(c.type || '').toUpperCase();
+          if (!ty.includes('DATETIME') && ty !== 'DATE') continue;
+          const col = '"' + c.name + '"'; const tbl = '"' + T + '"';
+          try {
+            const r = db.prepare("UPDATE " + tbl + " SET " + col + " = " + col + " || 'T00:00:00.000Z' WHERE " + col + " IS NOT NULL AND typeof(" + col + ")='text' AND length(" + col + ")=10 AND " + col + " GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'").run();
+            if (r.changes) { fixed += r.changes; touched.push(T + '.' + c.name + ':' + r.changes); }
+          } catch (e2) { /* عمود خاص — تجاهل */ }
+        }
+      }
+      payload = { ok: true, op: 'normalize-dates', fixed, touched: touched.slice(0, 40), at: nowISO };
+      db.close();
+    } else if (action === 'hrOp') { // v124: الموارد البشرية — التقييمات وطلبات الإجازات والمرشحون (بيانات الموظفين والحضور والرواتب تبقى ملك نظام التطبيق)
+      const nowISO = new Date().toISOString();
+      db.exec('CREATE TABLE IF NOT EXISTS HrReview (id TEXT PRIMARY KEY, employeeId TEXT NOT NULL, employeeName TEXT, period TEXT NOT NULL, quality REAL DEFAULT 0, discipline REAL DEFAULT 0, teamwork REAL DEFAULT 0, total REAL DEFAULT 0, note TEXT, by TEXT, createdAt TEXT NOT NULL)');
+      db.exec('CREATE TABLE IF NOT EXISTS HrLeaveReq (id TEXT PRIMARY KEY, employeeId TEXT NOT NULL, employeeName TEXT, kind TEXT NOT NULL DEFAULT \'ANNUAL\', fromD TEXT NOT NULL, toD TEXT NOT NULL, days REAL DEFAULT 0, status TEXT NOT NULL DEFAULT \'PENDING\', note TEXT, by TEXT, createdAt TEXT NOT NULL, updatedAt TEXT NOT NULL)');
+      db.exec('CREATE TABLE IF NOT EXISTS HrCandidate (id TEXT PRIMARY KEY, code TEXT NOT NULL, name TEXT NOT NULL, position TEXT, source TEXT, phone TEXT, stage TEXT NOT NULL DEFAULT \'NEW\', note TEXT, createdAt TEXT NOT NULL, updatedAt TEXT NOT NULL)');
+      db.exec('CREATE INDEX IF NOT EXISTS IX_HrReview_emp ON HrReview(employeeId, period)');
+      db.exec('CREATE INDEX IF NOT EXISTS IX_HrLeave_emp ON HrLeaveReq(employeeId, status)');
+      db.exec('CREATE INDEX IF NOT EXISTS IX_HrCand_stage ON HrCandidate(stage)');
+      const HR_TABLES = { HrReview: ['employeeId', 'employeeName', 'period', 'quality', 'discipline', 'teamwork', 'total', 'note', 'by'], HrLeaveReq: ['employeeId', 'employeeName', 'kind', 'fromD', 'toD', 'days', 'status', 'note', 'by'], HrCandidate: ['code', 'name', 'position', 'source', 'phone', 'stage', 'note'] };
+      const LEAVE_ST = ['PENDING', 'APPROVED', 'REJECTED'];
+      const CAND_ST = ['NEW', 'SCREEN', 'INTERVIEW', 'OFFER', 'HIRED', 'REJECTED'];
+      const op = String(a.op || '');
+      const tbl = String(a.table || '');
+      if (!HR_TABLES[tbl]) throw new Error('جدول HR غير معتمد: ' + tbl);
+      if (op === 'list') {
+        const rows = db.prepare('SELECT * FROM ' + tbl + ' ORDER BY createdAt DESC LIMIT ?').all(Math.min(Number(a.limit) || 200, 500));
+        payload = { ok: true, op: 'list', table: tbl, rows, at: nowISO };
+      } else if (op === 'save') {
+        const r = a.row || {};
+        const cols = HR_TABLES[tbl];
+        const id = String(r.id || tbl + '-' + Date.now().toString(36).toUpperCase() + Math.floor(Math.random() * 1000)).slice(0, 60);
+        const old = db.prepare('SELECT id FROM ' + tbl + ' WHERE id = ?').get(id);
+        if (tbl === 'HrLeaveReq' && r.status && !LEAVE_ST.includes(String(r.status))) throw new Error('حالة إجازة غير معتمدة: ' + r.status);
+        if (tbl === 'HrCandidate' && r.stage && !CAND_ST.includes(String(r.stage))) throw new Error('مرحلة مرشح غير معتمدة: ' + r.stage);
+        const get = (c) => (r[c] === undefined ? undefined : r[c]);
+        if (old) {
+          const sets = []; const vals = [];
+          for (const c of cols) { const v = get(c); if (v !== undefined) { sets.push(c + ' = ?'); vals.push(v === null ? null : (typeof v === 'number' ? v : String(v).slice(0, 500))); } }
+          if (tbl !== 'HrReview') { sets.push('updatedAt = ?'); vals.push(nowISO); }
+          if (sets.length) { vals.push(id); db.prepare('UPDATE ' + tbl + ' SET ' + sets.join(', ') + ' WHERE id = ?').run(...vals); }
+        } else {
+          const use = []; const qs = []; const vals = [];
+          use.push('id'); qs.push('?'); vals.push(id);
+          for (const c of cols) { const v = get(c); if (v !== undefined) { use.push(c); qs.push('?'); vals.push(v === null ? null : (typeof v === 'number' ? v : String(v).slice(0, 500))); } }
+          use.push('createdAt'); qs.push('?'); vals.push(nowISO);
+          if (tbl !== 'HrReview') { use.push('updatedAt'); qs.push('?'); vals.push(nowISO); }
+          db.prepare('INSERT INTO ' + tbl + ' (' + use.join(', ') + ') VALUES (' + qs.join(', ') + ')').run(...vals);
+        }
+        if (tbl === 'HrReview') { // إجمالي التقييم = متوسط المحاور × 20 ليصبح من 100
+          const row = db.prepare('SELECT quality, discipline, teamwork FROM HrReview WHERE id = ?').get(id);
+          if (row) db.prepare('UPDATE HrReview SET total = ? WHERE id = ?').run(Math.round(((Number(row.quality) || 0) + (Number(row.discipline) || 0) + (Number(row.teamwork) || 0)) / 3 * 20 * 10) / 10, id);
+        }
