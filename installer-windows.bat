@@ -113,21 +113,21 @@ echo   The gateway and server run silently in the background -
 echo   there is no black window to keep open or minimize anymore.
 echo.
 echo   v107 SECURITY: every browser session asks for username and
-	echo   password first. Default accounts - change passwords inside
-	echo   the app immediately (Settings and Users):
-	echo     admin       / admin123
-	echo     accountant  / accountant123
-	echo     tech        / tech123
-	echo.
-	echo   For diagnosis or repair any time: doctor-windows.bat
-	echo.
-	echo   To stop the system: run stop-windows.bat   (or the shortcut
-	echo   named "Stop Elevators System" in the Start menu)
-	echo.
-	echo   To remove the system completely later (your data is kept
-	echo   and moved safely): use the uninstall shortcut named
-	echo   "Uninstall Elevators System" in the Start menu
-	echo ============================================================
+echo   password first. Default accounts - change passwords inside
+echo   the app immediately (Settings and Users):
+echo     admin       / admin123
+echo     accountant  / accountant123
+echo     tech        / tech123
+echo.
+echo   For diagnosis or repair any time: doctor-windows.bat
+echo.
+echo   To stop the system: run stop-windows.bat   (or the shortcut
+echo   named "Stop Elevators System" in the Start menu)
+echo.
+echo   To remove the system completely later (your data is kept
+echo   and moved safely): use the uninstall shortcut named
+echo   "Uninstall Elevators System" in the Start menu
+echo ============================================================
 >>"%LOGFILE%" echo RESULT: INSTALLATION COMPLETE
 >>"%LOGFILE%" echo ===== INSTALL FINISHED OK: %date% %time% =====
 echo.
