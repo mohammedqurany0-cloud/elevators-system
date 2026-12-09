@@ -1,0 +1,187 @@
+    var b = new Blob([content], { type: mime });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(b); a.download = name;
+    document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+  }
+  function exportSelected(kind) {
+    var d = selectedData();
+    if (!d.rows.length) { toast('لا صفوف للتصدير', true); return; }
+    var stamp = new Date().toISOString().slice(0, 10);
+    if (kind === 'csv') {
+      var csv = '\uFEFF' + [d.headers.map(function (h) { return '"' + String(h).replace(/"/g, '""') + '"'; }).join(',')]
+        .concat(d.rows.map(function (r) { return r.cells.map(function (c) { return '"' + String(c).replace(/"/g, '""') + '"'; }).join(','); })).join('\r\n');
+      downloadBlob('elevators-selected-' + stamp + '.csv', 'text/csv;charset=utf-8', csv);
+    } else {
+      var objs = d.rows.map(function (r) { var o = {}; d.headers.forEach(function (h, i) { o || ('عمود ' + (i + 1))] = r.cells[i]; }); return o; });
+      downloadBlob('elevators-selected-' + stamp + '.json', 'application/json;charset=utf-8', JSON.stringify(objs, null, 2));
+    }
+    toast('⬇️ صُدِّر ' + d.rows.length + ' صف');
+  }
+  function selectAllInTable(on) {
+    var tb = mainTable();
+    if (!tb) { toast('لا يوجد جدول بيانات في هذه الصفحة', true); return; }
+    var n = 0;
+    tb.querySelectorAll('tbody tr, tr').forEach(function (tr) { if (tr.offsetParent) { tr.classList.toggle('gw-sel', on); n++; } });
+    toast(on ? ('✅ حُدِّد ' + n + ' صف') : ('❌ أُلغيت التحديد (' + n + ' صف)'));
+  }
+  function fitPass() {
+    // v114: الإصلاح عبر CSS فقط — لا تحريك لعناصر React إطلاقًا (تحريك العقد يكسر مطابقة React ويسقط الشاشات)
+    try {
+      document.documentElement.classList.add('gw-fit-on');
+      return true;
+    } catch (e) { return false; }
+  }
+  function buildToolbar() {
+    if (location.pathname === '/gw/login' || document.querySelector('.gw-toolbar')) return;
+    var bar = el('div', { class: 'gw-toolbar' });
+    bar.appendChild(el('button', { title: 'تحديد كل صفوف الجدول الرئيسي', text: '✅ الكل', onclick: function () { selectAllInTable(true); } }));
+    bar.appendChild(el('button', { title: 'إلغاء التحديد', text: '❌', onclick: function () { selectAllInTable(false); } }));
+    bar.appendChild(el('button', { title: 'طباعة الصفوف المحددة (أو الكل إن لم تحدد)', text: '🖨️ طباعة', onclick: printSelected }));
+    bar.appendChild(el('button', { title: 'تصدير المحدد CSV (يفتح في Excel)', text: '⬇️ CSV', onclick: function () { exportSelected('csv'); } }));
+    bar.appendChild(el('button', { title: 'تصدير المحدد JSON', text: '⬇️ JSON', onclick: function () { exportSelected('json'); } }));
+    bar.appendChild(el('button', { title: 'إصلاح العناصر الأكبر من الشاشة (الجداول الواسعة والنوافذ الطويلة)', text: '🔧 إصلاح العرض', onclick: function () { fitPass(); toast('🔧 نُفِّذ إصلاح العرض لهذه الشاشة'); } }));
+    // v116: طباعة نظيفة للشاشة كلها — يخفي الواجهة ويضيف ترويسة مؤسسية ويطبع الجدول كاملًا
+    bar.appendChild(el('button', { title: 'طباعة الشاشة كاملة بترويسة مؤسسية — بلا قوائم ولا أزرار عائمة', text: '📄 طباعة الشاشة', onclick: cleanPrintScreen }));
+    bar.appendChild(el('span', { class: 'gw-toolbar-hint', text: 'Alt+نقر على صف = تحديد/إلغاء' }));
+    document.body.appendChild(bar);
+  }
+  /* ================= v116: الطباعة النظيفة RTL ================= */
+  function screenName() {
+    var active = document.querySelector('aside button.gw-active, aside button[class*="active"], aside button[aria-current="true"]');
+    if (active) return active.textContent.trim();
+    try {
+      var rec = JSON.parse(localStorage.getItem('gw_recent') || '[]');
+      if (rec.length && rec[0] && rec[0].length < 40) return rec[0];
+    } catch (e) {}
+    return (document.title.split('—')[0] || '').trim();
+  }
+  function cleanPrintScreen() {
+    var ph = document.querySelector('.gw-print-header');
+    if (!ph) { ph = el('div', { class: 'gw-print-header' }); document.body.insertBefore(ph, document.body.firstChild); }
+    var today = new Date().toLocaleDateString('ar-EG');
+    ph.innerHTML = '<b>نظام المصاعد المتكامل</b><span>' + esc2(screenName()) + ' — ' + today + '</span>';
+    document.body.classList.add('gw-printing'); // v116: إخفاء الواجهة بصف صريح — يعمل في الطباعة وفي أي محرك PDF
+    try { window.print(); } catch (e) { toast('الطباعة غير متاحة هنا', true); }
+    window.setTimeout(function () { document.body.classList.remove('gw-printing'); }, 1200);
+    window.onafterprint = function () { document.body.classList.remove('gw-printing'); };
+  }
+  /* ================= v116: حالات الفارغ المصممة — مكتشف آلي غير مُدِمّ على React ================= */
+  var EMPTY_PATTERNS = ['لا توجد', 'لا يوجد', 'لا نتائج', 'لا يوجد شيء', 'No data', 'No results', 'لم يتم العثور'];
+  var EMPTY_SEEN = new WeakSet();
+  function decorateEmptyState(node) {
+    if (!node || node.nodeType !== 1 || EMPTY_SEEN.has(node)) return;
+    var txt = (node.textContent || '').trim();
+    if (!txt || txt.length > 120) return;
+    var hit = EMPTY_PATTERNS.some(function (p) { return txt.indexOf(p) > -1; });
+    if (!hit) return;
+    if (node.closest('.gw-empty-state, .gw-panel, .gw-mask')) return;
+    if (node.children.length > 3) return;
+    EMPTY_SEEN.add(node);
+    var wrap = el('div', { class: 'gw-empty-state' });
+    wrap.appendChild(el('div', { class: 'gw-es-icon', text: '📭' }));
+    var bodyBox = el('div');
+    bodyBox.appendChild(el('div', { class: 'gw-es-title', text: 'الشاشة فارغة — لا بيانات مسجلة بعد' }));
+    bodyBox.appendChild(el('div', { class: 'gw-es-sub', text: 'هذا عرض نظيف لحالة الفراغ: لم يُسجَّل شيء في هذا القسم حتى الآن، وسيتغير المحتوى تلقائيًا فور أول إدخال.' }));
+    var addBtn = Array.prototype.slice.call(document.querySelectorAll('main button')).find(function (b) {
+      var t2 = (b.textContent || '').trim();
+      return t2.length < 30 && (t2.indexOf('إضافة') > -1 || t2.indexOf('جديد') > -1 || t2.indexOf('جديدة') > -1 || t2.indexOf('+') === 0 || t2.indexOf('تسجيل') > -1);
+    });
+    if (addBtn) bodyBox.appendChild(el('span', { class: 'gw-es-hint', text: '💡 ابدأ بزر: «' + addBtn.textContent.trim() + '»' }));
+    wrap.appendChild(bodyBox);
+    node.style.display = 'none';
+    if (node.parentNode) node.parentNode.insertBefore(wrap, node);
+  }
+  var esObserver = new MutationObserver(function (muts) {
+    muts.forEach(function (m) {
+      for (var i = 0; i < m.addedNodes.length; i++) {
+        var n = m.addedNodes[i];
+        if (n.nodeType === 1) { decorateEmptyState(n); if (n.querySelectorAll) Array.prototype.slice.call(n.querySelectorAll('div,p,td,span')).slice(0, 12).forEach(decorateEmptyState); }
+      }
+    });
+  });
+  function startEmptyStates() {
+    if (location.pathname === '/gw/login') return;
+    Array.prototype.slice.call(document.querySelectorAll('main div, main p, main td')).slice(0, 600).forEach(decorateEmptyState);
+    esObserver.observe(document.body, { childList: true, subtree: true });
+  }
+  // تحديد الصفوف: Alt+نقر — لا يتعارض مع نقرات التطبيق العادية
+  document.addEventListener('click', function (e) {
+    if (!e.altKey) return;
+    var td = e.target.closest('td,th');
+    if (!td) return;
+    var tr = td.closest('tr');
+    if (!tr || !tr.closest('table')) return;
+    e.preventDefault();
+    e.stopPropagation();
+    tr.classList.toggle('gw-sel');
+  }, true);
+
+  /* ================= v113: لوحة المؤشرات العالمية 🌍 (auto-data — دوائر مستمرة) ================= */
+  function sparkline(points) {
+    var chars = ['▁', '▂', '▃', '▄', '▅', '▆', '▇', '█'];
+    var vals = points.map(function (p) { return p.value; });
+    var mn = Math.min.apply(null, vals), mx = Math.max.apply(null, vals);
+    var span = (mx - mn) || 1;
+    return points.map(function (p) { return chars[Math.max(0, Math.min(7, Math.round((p.value - mn) / span * 7)))]; }).join('');
+  }
+  function openMacroPanel() {
+    openPanel('🌍 المؤشرات العالمية والسلاسل الزمنية (v113)', function (body) {
+      var holder = el('div');
+      body.appendChild(holder);
+      holder.appendChild(el('div', { class: 'gw-empty', text: 'جارٍ تحميل حالة الدوائر…' }));
+      function load() {
+        holder.innerHTML = '';
+        api('/api2/macro').then(function (d) {
+          var st = el('div', { class: 'gw-row' });
+          st.appendChild(el('span', { class: 'gw-chip', text: 'دورات ناجحة: ' + (d.loops ? d.loops.macroRuns : 0) }));
+          st.appendChild(el('span', { class: 'gw-chip', text: 'أخطاء مسجلة (تتعافى تلقائيًا): ' + (d.loops ? d.loops.macroErrors : 0) }));
+          st.appendChild(el('span', { class: 'gw-chip', text: 'الدورة: كل ' + d.tickMin + ' دقيقة' }));
+          holder.appendChild(st);
+          holder.appendChild(el('div', { class: 'gw-sub', text: d.note || '' }));
+          var cc = el('div', { class: 'gw-card' });
+          cc.appendChild(el('h3', { text: '🌍 الدول والمؤشرات' }));
+          var rowC = el('div', { class: 'gw-row' });
+          var inpC = el('input', { type: 'text' });
+          inpC.value = (d.countries || []).join(',');
+          inpC.placeholder = 'EGY,WLD,SAU (رموز البنك الدولي — حتى 12)';
+          rowC.appendChild(inpC);
+          cc.appendChild(rowC);
+          var rowB = el('div', { class: 'gw-row' });
+          rowB.appendChild(el('button', { text: '💾 حفظ الإعداد', onclick: function () {
+            api('/api2/macro', { method: 'POST', body: JSON.stringify({ action: 'config', countries: inpC.value.split(',').map(function (s) { return s.trim(); }).filter(Boolean) }) }).then(function (r) {
+              toast(r.ok ? '✅ حُفظ الإعداد: ' + r.countries.join(', ') : (r.error || 'فشل'));
+            }).catch(function (e) { toast(t('unavail') + ' — ' + e.message, true); });
+          } }));
+          rowB.appendChild(el('button', { text: '⚡ شغّل كل المؤشرات الآن', onclick: function () {
+            toast('جارٍ الجلب من البنك الدولي…');
+            api('/api2/macro', { method: 'POST', body: JSON.stringify({ action: 'run' }) }).then(function (r) {
+              if (r.ok) toast('✅ اكتمل الجلب — راجع السلاسل أدناه');
+              else toast('⚠️ بعض المؤشرات فشلت — الدوائر ستُعيد المحاولة تلقائيًا', true);
+              loadSeries();
+            }).catch(function (e) { toast(t('unavail') + ' — ' + e.message, true); });
+          } }));
+          rowB.appendChild(el('button', { text: '🔄 تحديث', onclick: load }));
+          cc.appendChild(rowB);
+          var grid = el('div', { class: 'gw-grid' });
+          (d.catalog || []).forEach(function (s) {
+            var mst = d.status && d.status[s.key] || {};
+            var c = el('div', { class: 'gw-card' });
+            c.appendChild(el('h3', { text: s.label }));
+            var rr = el('div', { class: 'gw-row' });
+            rr.appendChild(el('span', { class: 'gw-chip', text: s.group }));
+            rr.appendChild(el('span', { class: 'gw-chip', text: mst.lastOk ? ('آخر نجاح ' + String(mst.lastOk).slice(11, 16)) : 'لم ينجح بعد' }));
+            if (mst.rowsUp) rr.appendChild(el('span', { class: 'gw-chip', text: mst.rowsUp + ' نقطة' }));
+            c.appendChild(rr);
+            if (mst.lastError) c.appendChild(el('div', { class: 'gw-sub', text: 'آخر خطأ: ' + String(mst.lastError).slice(0, 90) + ' — تُعاد المحاولة تلقائيًا' }));
+            grid.appendChild(c);
+          });
+          cc.appendChild(grid);
+          holder.appendChild(cc);
+          var sc = el('div', { class: 'gw-card' });
+          sc.appendChild(el('h3', { text: '📈 السلاسل الزمنية المخزنة' }));
+          var sOut = el('div');
+          sc.appendChild(sOut);
+          holder.appendChild(sc);
+          function loadSeries() {
+            sOut.innerHTML = '';
