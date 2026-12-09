@@ -7,7 +7,7 @@
    1) فهرس عصبي لكل المستندات والبنود والمكونات: كيانات من كل جداول الأعمال
       + ملفات الوثائق + مدخل المعرفة، متجهات n-gram مجزّأة (256 بُعدًا)،
       روابط تشابه (cosine) وعناقيد (union-find) — فهرس حي يُعاد بناؤه دوريًا.
-   2) شبكة عصبية مصغّرة حقيقية (MLP 6→5→1) تُدرّب SGD على آخر 24 شهرًا من
+   2) شبكة عصبية مصغّرة حقيقية (MLP 6→5→1) تُدرَّب SGD على آخر 24 شهرًا من
       الفواتير والأقساط والزيارات وتتنبأ بإجمالي الشهر التالي — تدريب حي كل دورة.
    3) البحث الدلالي: استعلام نصي ← أقرب الكيانات في كل الأنواع.
    قراءة فقط — الكاش في logs/neuro-cache.json، ولا شيء يُكتب في القاعدة.
@@ -167,7 +167,7 @@ function trainMlp(db) {
     if (ep === 799) loss1 = mse;
   }
   // تنبؤ الشهر التالي من ميزات الشهر الأخير
-  const lastM = monthsonths.length - 1];
+  const lastM = months[months.length - 1];
   const iv = inv.get(lastM) || { t: 0, p: 0 }, inx = inst.get(lastM) || { a: 0, p: 0 }, vv = vis.get(lastM) || { c: 0, cost: 0 };
   const xin = [iv.t, iv.t ? iv.p / iv.t : 0, inx.a, inx.p, vv.c, vv.cost].map((v, j) => v / scale[j]);
   const h = W1.map((w, k) => tanh(w.reduce((a, wv, j) => a + wv * xin[j], b1[k])));
