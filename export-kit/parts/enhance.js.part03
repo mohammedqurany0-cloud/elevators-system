@@ -13,7 +13,7 @@
         .concat(d.rows.map(function (r) { return r.cells.map(function (c) { return '"' + String(c).replace(/"/g, '""') + '"'; }).join(','); })).join('\r\n');
       downloadBlob('elevators-selected-' + stamp + '.csv', 'text/csv;charset=utf-8', csv);
     } else {
-      var objs = d.rows.map(function (r) { var o = {}; d.headers.forEach(function (h, i) { o || ('عمود ' + (i + 1))] = r.cells[i]; }); return o; });
+      var objs = d.rows.map(function (r) { var o = {}; d.headers.forEach(function (h, i) { o[h || ('عمود ' + (i + 1))] = r.cells[i]; }); return o; });
       downloadBlob('elevators-selected-' + stamp + '.json', 'application/json;charset=utf-8', JSON.stringify(objs, null, 2));
     }
     toast('⬇️ صُدِّر ' + d.rows.length + ' صف');
