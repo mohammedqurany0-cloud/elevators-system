@@ -1,0 +1,121 @@
+          { q: 'كيف تتابع جودة الصيانة دون ركوب كل مصعد؟', good: 'معاينة عشوائية، مؤشرات شكاوى متكررة، تقارير موثقة، تدريب' },
+          { q: 'مصعد عميل متعطل متكرر رغم الصيانة — قرارك الهندسي؟', good: 'تحليل جذري للأعطال، تقرير فني، توصية تجديد أو استبدال مبررة' },
+          { q: 'كيف تدير مخزن قطع الموقع حتى لا يتوقف عمل بسبب نقص؟', good: 'حدود إعادة طلب، قطع حرجة، جرد دوري، توثيق حركة' },
+          { q: 'ما مؤشراتك الأسبوعية لإدارة موقعك؟', good: 'التزام بالجدولة، زمن استجابة، أعطال متكررة، رضا العملاء' },
+        ],
+      };
+      const RECO = { quality: 'برنامج تدريب على جودة التنفيذ ومعايير السلامة (EN 81) مع معاينة ميدانية لكل فني', discipline: 'خطة انتظام ومدة تحسين موثقة مع تحفيز مرتبط بالالتزام', teamwork: 'ورش عمل جماعية وأنشطة فريق ربط الأقسام الميدانية بالمكتبية' };
+      const op6 = String(a.op || '');
+      if (op6 === 'bank') {
+        payload = { ok: true, op: 'bank', specs: Object.keys(BANK), bank: BANK, at: nowISO };
+      } else if (op6 === 'candidates') {
+        db.exec('CREATE TABLE IF NOT EXISTS HrCandidate (id TEXT PRIMARY KEY, code TEXT NOT NULL, name TEXT NOT NULL, position TEXT, source TEXT, phone TEXT, stage TEXT NOT NULL DEFAULT \'NEW\', note TEXT, createdAt TEXT NOT NULL, updatedAt TEXT NOT NULL)');
+        const rows = db.prepare('SELECT id, code, name, position, stage FROM HrCandidate ORDER BY createdAt DESC LIMIT 200').all();
+        payload = { ok: true, op: 'candidates', rows, at: nowISO };
+      } else if (op6 === 'save') {
+        const r6 = a.row || {};
+        const spec = String(r6.spec || '');
+        const answers = Array.isArray(r6.answers) ? r6.answers : [];
+        if (!BANK[spec]) throw new Error('تخصص غير معروف: ' + spec);
+        const valid = answers.filter((x) => x && BANK[spec].some((bq) => bq.q === String(x.q)) && Number.isFinite(Number(x.score)) && Number(x.score) >= 0 && Number(x.score) <= 10);
+        if (!valid.length) throw new Error('لا إجابات صالحة — درجة كل سؤال من 0 إلى 10');
+        const total = valid.reduce((s6, x) => s6 + Number(x.score), 0);
+        const avg = Math.round((total / valid.length) * 100) / 100;
+        const rec = avg >= 7 ? 'توصية بالتعيين' : avg >= 5 ? 'جولة مقابلة ثانية (فحص عملي ميداني)' : 'غير مطابق للمتطلبات';
+        const id = String(r6.id || 'HI-' + Date.now().toString(36) + Math.floor(Math.random() * 900 + 100));
+        const old = db.prepare('SELECT id FROM HrInterview WHERE id = ?').get(id);
+        const answersJson = JSON.stringify(valid);
+        if (old) db.prepare('UPDATE HrInterview SET candidateId=?, candidateName=?, spec=?, answersJson=?, total=?, avg=?, recommendation=?, by=?, updatedAt=? WHERE id=?').run(String(r6.candidateId || '').slice(0, 60), String(r6.candidateName || 'مرشح').slice(0, 80), spec, answersJson, total, avg, rec, String(r6.by || '').slice(0, 60), nowISO, id);
+        else db.prepare('INSERT INTO HrInterview (id, candidateId, candidateName, spec, answersJson, total, avg, recommendation, by, createdAt, updatedAt) VALUES (?,?,?,?,?,?,?,?,?,?,?)').run(id, String(r6.candidateId || '').slice(0, 60), String(r6.candidateName || 'مرشح').slice(0, 80), spec, answersJson, total, avg, rec, String(r6.by || '').slice(0, 60), nowISO, nowISO);
+        payload = { ok: true, op: 'save', id, avg, total, questions: valid.length, recommendation: rec, at: nowISO };
+      } else if (op6 === 'list') {
+        const rows = db.prepare('SELECT id, candidateId, candidateName, spec, total, avg, recommendation, by, createdAt FROM HrInterview ORDER BY createdAt DESC LIMIT ?').all(Math.min(Number(a.limit) || 50, 100));
+        payload = { ok: true, op: 'list', rows, at: nowISO };
+      } else if (op6 === 'get') {
+        const r6 = db.prepare('SELECT * FROM HrInterview WHERE id = ?').get(String(a.id || '').slice(0, 40));
+        if (!r6) throw new Error('الجلسة غير موجودة');
+        let answers = []; try { answers = JSON.parse(r6.answersJson); } catch (e) { answers = []; }
+        payload = { ok: true, op: 'get', row: { id: r6.id, candidateName: r6.candidateName, spec: r6.spec, total: r6.total, avg: r6.avg, recommendation: r6.recommendation, by: r6.by, createdAt: r6.createdAt }, answers, at: nowISO };
+      } else if (op6 === 'delete') {
+        const r6 = db.prepare('DELETE FROM HrInterview WHERE id = ?').run(String(a.id || '').slice(0, 40));
+        payload = { ok: r6.changes > 0, op: 'delete', id: a.id, at: nowISO };
+      } else if (op6 === 'reviewRecos') { // توصيات تدريب من التقييمات الفعلية — الأبعاد الضعيفة (<3.5 من 5)
+        db.exec('CREATE TABLE IF NOT EXISTS HrReview (id TEXT PRIMARY KEY, employeeId TEXT NOT NULL, employeeName TEXT, period TEXT NOT NULL, quality REAL DEFAULT 0, discipline REAL DEFAULT 0, teamwork REAL DEFAULT 0, total REAL DEFAULT 0, note TEXT, by TEXT, createdAt TEXT NOT NULL)');
+        const rows = db.prepare('SELECT employeeId, employeeName, COUNT(*) n, AVG(quality) q, AVG(discipline) d, AVG(teamwork) t FROM HrReview GROUP BY employeeId ORDER BY (q+d+t)/3 ASC LIMIT 50').all();
+        const out = rows.map((r) => {
+          const weak = [];
+          if (r.q < 3.5) weak.push('جودة التنفيذ ' + Math.round(r.q * 10) / 10);
+          if (r.d < 3.5) weak.push('الانضباط ' + Math.round(r.d * 10) / 10);
+          if (r.t < 3.5) weak.push('العمل الجماعي ' + Math.round(r.t * 10) / 10);
+          return { employeeId: r.employeeId, employeeName: r.employeeName || '—', reviews: r.n, avg: Math.round(((r.q + r.d + r.t) / 3) * 100) / 100, weak, reco: weak.length ? weak.map((w6) => RECO[w6.split(' ')[0] === 'جودة' ? 'quality' : w6.split(' ')[0] === 'الانضباط' ? 'discipline' : 'teamwork']).filter(Boolean).join(' + ') : 'أداء مقبول — لا توصية تدريب حاليًا' };
+        });
+        payload = { ok: true, op: 'reviewRecos', rows: out, at: nowISO };
+      } else throw new Error('عملية مقابلات غير صالحة: ' + op6);
+      db.close();
+    } else if (action === 'priceCalc') { // v127: حاسبة تسعير المكونات المستوردة بالعملات المخزنة + سجل التسعيرات
+      const nowISO = new Date().toISOString();
+      db.exec('CREATE TABLE IF NOT EXISTS PriceCalc (id TEXT PRIMARY KEY, amount REAL NOT NULL, currency TEXT NOT NULL, rate REAL NOT NULL, rateAt TEXT, markupPct REAL DEFAULT 0, resultEgp REAL NOT NULL, note TEXT, by TEXT, at TEXT NOT NULL)');
+      db.exec('CREATE INDEX IF NOT EXISTS IX_PriceCalc_at ON PriceCalc(at)');
+      const op7 = String(a.op || '');
+      if (op7 === 'convert') {
+        const CUR = { USD: 'USD/EGP', EUR: 'EUR/EGP', CNY: 'CNY/EGP', SAR: 'SAR/EGP' };
+        const cur = String(a.currency || '').toUpperCase();
+        if (!CUR[cur]) throw new Error('عملة غير مدعومة: ' + cur + ' — المتاح USD/EUR/CNY/SAR');
+        const amt = Number(a.amount);
+        if (!Number.isFinite(amt) || amt <= 0) throw new Error('المبلغ يجب أن يكون رقمًا أكبر من صفر');
+        const r7 = db.prepare('SELECT pair, rate, at FROM CurrencyRate WHERE pair = ? ORDER BY at DESC LIMIT 1').get(CUR[cur]);
+        if (!r7) throw new Error('لا يوجد سعر مخزن لـ ' + CUR[cur] + ' — اجلب أسعار العملات أولًا من بوابة المصادر');
+        const markup = Math.max(0, Number(a.markupPct) || 0);
+        const result = Math.round(amt * r7.rate * (1 + markup / 100) * 100) / 100;
+        const id = 'PC-' + Date.now().toString(36) + Math.floor(Math.random() * 900 + 100);
+        db.prepare('INSERT INTO PriceCalc (id, amount, currency, rate, rateAt, markupPct, resultEgp, note, by, at) VALUES (?,?,?,?,?,?,?,?,?,?)').run(id, amt, cur, r7.rate, r7.at, markup, result, String(a.note || '').slice(0, 120), String(a.by || '').slice(0, 60), nowISO);
+        payload = { ok: true, op: 'convert', id, amount: amt, currency: cur, pair: r7.pair, rate: r7.rate, rateAt: r7.at, markupPct: markup, resultEgp: result, at: nowISO };
+      } else if (op7 === 'list') {
+        const rows = db.prepare('SELECT * FROM PriceCalc ORDER BY at DESC LIMIT ?').all(Math.min(Number(a.limit) || 40, 100));
+        payload = { ok: true, op: 'list', rows, at: nowISO };
+      } else if (op7 === 'delete') {
+        const r7 = db.prepare('DELETE FROM PriceCalc WHERE id = ?').run(String(a.id || '').slice(0, 40));
+        payload = { ok: r7.changes > 0, op: 'delete', id: a.id, at: nowISO };
+      } else throw new Error('عملية تسعير غير صالحة: ' + op7);
+      db.close();
+    } else if (action === 'perfTune') { // v125: ضبط SQLite للأداء (WAL + cache) وتقرير الزمن
+      const nowISO = new Date().toISOString();
+      const before = { journal: db.prepare('PRAGMA journal_mode').get(), sync: db.prepare('PRAGMA synchronous').get(), cache: db.prepare('PRAGMA cache_size').get() };
+      let applied = null;
+      if (a.apply) {
+        db.exec('PRAGMA journal_mode = WAL');
+        db.exec('PRAGMA synchronous = NORMAL');
+        db.exec('PRAGMA cache_size = -20000');
+        db.exec('PRAGMA temp_store = MEMORY');
+        db.exec('PRAGMA mmap_size = 268435456');
+        applied = true;
+      }
+      const after = { journal: db.prepare('PRAGMA journal_mode').get(), sync: db.prepare('PRAGMA synchronous').get(), cache: db.prepare('PRAGMA cache_size').get() };
+      const qs = ['SELECT COUNT(*) FROM SalesInvoice', 'SELECT COUNT(*) FROM Estimate', "SELECT status, COUNT(*) FROM Contract GROUP BY status", 'SELECT COUNT(*) FROM AuditLog', 'SELECT COUNT(*) FROM EconomicIndicator', "SELECT * FROM Customer ORDER BY name LIMIT 50"];
+      const times = qs.map((q) => { const t0 = Date.now(); try { db.prepare(q).all(); } catch (e) {} return { q: q.slice(0, 60), ms: Date.now() - t0 }; });
+      payload = { ok: true, before, after, applied: !!applied, queries: times, totalMs: times.reduce((s2, x) => s2 + x.ms, 0), at: nowISO };
+      db.close();
+    } else if (action === 'perfProbe') { // v121: قياس زمن الاستعلامات على القاعدة الحية (قبل/بعد الفهارس)
+      const nowISO2 = new Date().toISOString();
+      const qs = (Array.isArray(a.queries) ? a.queries : []).slice(0, 20);
+      const out = qs.map((q) => {
+        let rows = 0; let err = null; let best = Infinity;
+        for (let t = 0; t < 3; t++) { // أدنى ثلاث محاولات — يثبت القياس ضد ضوضاء الكاش والتحميل
+          const t0 = process.hrtime.bigint();
+          try { const r2 = db.prepare(String(q[1] || '')).all(); rows = Array.isArray(r2) ? r2.length : 1; } catch (e2) { err = String(e2.message || e2).slice(0, 80); }
+          const ms = Number(process.hrtime.bigint() - t0) / 1e6;
+          if (ms < best) best = ms;
+        }
+        return { name: q[0], ms: Math.round(best * 1000) / 1000, rows, err };
+      });
+      const idxCount = db.prepare("SELECT COUNT(*) c FROM sqlite_master WHERE type='index' AND name LIKE 'IX_%'").get().c;
+      payload = { ok: true, action: 'perfProbe', qs: out, ms: out.reduce((s, x) => s + x.ms, 0), idxCount, at: nowISO2 };
+      db.close();
+    } else {
+      db.close();
+      throw new Error('إجراء غير معتمد — المسموح: approve أو importEstimates أو ioImport أو macroUpsert أو pdUpsert/pdDelete/pdCompute أو wa-log أو ensureIndexes أو est-auto-log أو bank-line فقط');
+    }
+  } catch (e) { payload = { ok: false, reason: String(e.message || e) }; }
+  process.stdout.write(JSON.stringify(payload));
+}
+main();
