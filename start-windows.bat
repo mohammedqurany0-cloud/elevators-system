@@ -87,18 +87,18 @@ echo   (Change it immediately from Settings and Users.)
 echo.
 echo   The gateway now protects your system:
 echo   - Mandatory login with account lockout and audit log
-	echo   - Automatic server restart if anything stops
-	echo   - Database shield: integrity check + auto-backup + self-repair
-	echo   - New tools: collapsible menu (open all / close all),
-	echo     dark-mode repair, deepened smart assistant, elevator
-	echo     cards with unified fetch, payroll printing, CSV exports
-	echo.
-	echo   Server output is logged to logs\gateway.log
-	echo   Security events are logged to logs\gateway-audit.log
-	echo   To stop completely: run stop-windows.bat
-	echo   For diagnosis and repair: run doctor-windows.bat
-	echo ============================================================
-	timeout /t 6 >nul
+echo   - Automatic server restart if anything stops
+echo   - Database shield: integrity check + auto-backup + self-repair
+echo   - New tools: collapsible menu (open all / close all),
+echo     dark-mode repair, deepened smart assistant, elevator
+echo     cards with unified fetch, payroll printing, CSV exports
+echo.
+echo   Server output is logged to logs\gateway.log
+echo   Security events are logged to logs\gateway-audit.log
+echo   To stop completely: run stop-windows.bat
+echo   For diagnosis and repair: run doctor-windows.bat
+echo ============================================================
+timeout /t 6 >nul
 goto :end
 
 :alreadyrunning
