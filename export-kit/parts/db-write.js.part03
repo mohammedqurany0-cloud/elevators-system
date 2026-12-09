@@ -1,0 +1,140 @@
+                default: qty = 0; amount = 0; note = 'يدوي — يُضاف من الشاشة';
+              }
+              if (k.calcType === 'MANUAL') continue; // اليدوية لا تُمس بالاحتساب الآلي
+              if (Number.isFinite(Number(conds.maxAmount)) && Number(conds.maxAmount) > 0 && amount > Number(conds.maxAmount)) { amount = Number(conds.maxAmount); note += ' — مُسقَّف عند ' + conds.maxAmount; }
+              if (Number.isFinite(Number(conds.minPresentDays)) && s.present < Number(conds.minPresentDays)) { continue; } // شرط: حد أدنى لأيام الحضور
+              if (amount === 0 && qty === 0) continue;
+              const eid = 'PDE-' + k.id + '-' + emp.id + '-' + month;
+              upSt.run(eid, k.id, emp.id, month, round2(amount), qty, 'AUTO', note.slice(0, 200), nowISO, nowISO);
+              entries++;
+            }
+          }
+        }
+        db.exec('COMMIT');
+        const sum = db.prepare("SELECT k.kind, SUM(e.amount) total, COUNT(*) n FROM PdEntry e JOIN PdKind k ON k.id = e.kindId WHERE e.month = ? GROUP BY k.kind").all(month);
+        payload = { ok: true, action: 'pdCompute', month, entries, employees: emps.length, summary: sum, at: nowISO };
+      } catch (e) { try { db.exec('ROLLBACK'); } catch (e2) {} throw new Error('فشل احتساب pd: ' + (e.message || e)); }
+      db.close();
+    } else if (action === 'wa-log') { // v120: سجل جسر واتساب — إعداد/فتح/قائمة (لا إرسال آلي — الرابط يفتحه المستخدم بيده)
+      db.exec('CREATE TABLE IF NOT EXISTS WhatsAppLog (id TEXT PRIMARY KEY, at TEXT NOT NULL, kind TEXT NOT NULL, targetId TEXT, targetName TEXT, phone TEXT NOT NULL, text TEXT NOT NULL, status TEXT NOT NULL DEFAULT \'PREPARED\', openedAt TEXT, by TEXT)');
+      const nowISO = new Date().toISOString();
+      if (Array.isArray(a.rows) && a.rows.length) {
+        const ins = db.prepare('INSERT INTO WhatsAppLog (id, at, kind, targetId, targetName, phone, text, status, openedAt, by) VALUES (?,?,?,?,?,?,?,?,?,?)');
+        let n = 0;
+        for (const r of a.rows.slice(0, 50)) {
+          const id = String(r.id || '').slice(0, 60); const phone = String(r.phone || '').slice(0, 20);
+          if (!id || !phone) continue;
+          ins.run(id, String(r.at || nowISO).slice(0, 30), String(r.kind || '').slice(0, 40), String(r.targetId || '').slice(0, 60), String(r.targetName || '').slice(0, 120), phone, String(r.text || '').slice(0, 900), 'PREPARED', null, String(r.by || '').slice(0, 80));
+          n++;
+        }
+        payload = { ok: true, action: 'wa-log-insert', inserted: n, at: nowISO };
+      } else if (a.mark && a.mark.id) {
+        const st = String(a.mark.status || 'OPENED') === 'OPENED' ? 'OPENED' : String(a.mark.status).slice(0, 20);
+        const up = db.prepare('UPDATE WhatsAppLog SET status = ?, openedAt = ? WHERE id = ? AND status = \'PREPARED\'');
+        const r = up.run(st, String(a.mark.openedAt || nowISO).slice(0, 30), String(a.mark.id).slice(0, 60));
+        payload = { ok: r.changes > 0, action: 'wa-log-mark', changes: r.changes, at: nowISO };
+      } else if (a.list) {
+        const rows = db.prepare('SELECT id, at, kind, targetName, phone, substr(text,1,120) text, status, openedAt, by FROM WhatsAppLog ORDER BY at DESC LIMIT ?').all(Math.min(Number(a.list) || 15, 50));
+        payload = { ok: true, action: 'wa-log-list', rows, at: nowISO };
+      } else throw new Error('وسائط wa-log غير صالحة (rows أو mark أو list)');
+      db.close();
+    } else if (action === 'ensureIndexes') { // v121: فهارس الأداء على الأعمدة الساخنة — idempotent، آمنة على أي قاعدة
+      const nowISO = new Date().toISOString();
+      const IDX = [
+        ['IX_Visit_contract_month', 'Visit', '(contractId, monthKey)'],
+        ['IX_Visit_date', 'Visit', '(plannedDate)'],
+        ['IX_Visit_tech', 'Visit', '(technicianId)'],
+        ['IX_Emergency_customer_date', 'EmergencyVisit', '(customerId, date)'],
+        ['IX_Emergency_status', 'EmergencyVisit', '(status)'],
+        ['IX_Invoice_date_total', 'SalesInvoice', '(date, total)'],
+        ['IX_Invoice_customer', 'SalesInvoice', '(customerId)'],
+        ['IX_Invoice_status', 'SalesInvoice', '(status)'],
+        ['IX_SII_invoice', 'SalesInvoiceItem', '(invoiceId)'],
+        ['IX_SII_part', 'SalesInvoiceItem', '(partId)'],
+        ['IX_Estimate_status_date', 'Estimate', '(status, date)'],
+        ['IX_EI_estimate', 'EstimateItem', '(estimateId)'],
+        ['IX_EI_part', 'EstimateItem', '(partId)'],
+        ['IX_Voucher_date_type', 'Voucher', '(date, type)'],
+        ['IX_Voucher_amount', 'Voucher', '(amount)'],
+        ['IX_Voucher_customer', 'Voucher', '(customerId)'],
+        ['IX_PPL_part_date', 'PartPriceLog', '(partId, date)'],
+        ['IX_PCI_part', 'PriceCatalogItem', '(partId, active)'],
+        ['IX_Attendance_emp_date', 'Attendance', '(employeeId, date)'],
+        ['IX_Leave_emp', 'Leave', '(employeeId, fromDate)'],
+        ['IX_Advance_emp', 'Advance', '(employeeId, date)'],
+        ['IX_Journal_date', 'JournalEntry', '(date)'],
+        ['IX_Journal_source', 'JournalEntry', '(sourceType, sourceId)'],
+      ];
+      let created = 0; const skipped = [];
+      for (const [name, tbl, cols] of IDX) {
+        const exists = db.prepare("SELECT COUNT(*) c FROM sqlite_master WHERE type='index' AND name = ?").get(name).c;
+        if (exists) { skipped.push(name); continue; }
+        const tExists = db.prepare("SELECT COUNT(*) c FROM sqlite_master WHERE type='table' AND name = ?").get(tbl).c;
+        if (!tExists) { skipped.push(name + ' (لا جدول)'); continue; }
+        db.exec(`CREATE INDEX IF NOT EXISTS ${name} ON ${tbl} ${cols}`);
+        created++;
+      }
+      if (created > 0) { try { db.exec('ANALYZE'); } catch (e) {} } // تحديث إحصاءات المخطط ليعتمد الفهارس الجديدة صحيحًا
+      payload = { ok: true, action: 'ensureIndexes', created, skipped, at: nowISO };
+      db.close();
+    } else if (action === 'est-auto-log') { // v121: سجل الاعتماد الآلي للمقايسات — قرار AUTO/REVIEW بتفاصيل القواعد
+      const nowISO = new Date().toISOString();
+      db.exec('CREATE TABLE IF NOT EXISTS EstimateAutoCheck (id TEXT PRIMARY KEY, estimateId TEXT NOT NULL, code TEXT, at TEXT NOT NULL, decision TEXT NOT NULL, maxDeviation REAL, itemsChecked INTEGER, details TEXT, by TEXT NOT NULL)');
+      if (Array.isArray(a.rows) && a.rows.length) {
+        const ins = db.prepare('INSERT OR REPLACE INTO EstimateAutoCheck (id, estimateId, code, at, decision, maxDeviation, itemsChecked, details, by) VALUES (?,?,?,?,?,?,?,?,?)');
+        let n = 0;
+        for (const r of a.rows.slice(0, 300)) {
+          if (!r.estimateId) continue;
+          ins.run(String(r.id || 'EAC-' + Date.now() + '-' + n).slice(0, 60), String(r.estimateId).slice(0, 60), String(r.code || '').slice(0, 40), String(r.at || nowISO).slice(0, 30), r.decision === 'AUTO' ? 'AUTO' : 'REVIEW', Number(r.maxDeviation) || 0, Number(r.itemsChecked) || 0, String(r.details || '').slice(0, 800), String(r.by || 'AUTO-INDEX').slice(0, 60));
+          n++;
+        }
+        payload = { ok: true, action: 'est-auto-log-insert', inserted: n, at: nowISO };
+      } else if (a.list) {
+        const rows = db.prepare('SELECT * FROM EstimateAutoCheck ORDER BY at DESC LIMIT ?').all(Math.min(Number(a.list) || 30, 100));
+        payload = { ok: true, action: 'est-auto-log-list', rows, at: nowISO };
+      } else throw new Error('وسائط est-auto-log غير صالحة (rows أو list)');
+      db.close();
+    } else if (action === 'bank-line') { // v121: بنود كشف حساب بنكي — استيراد لصق/JSON + تعليم المطابقة يدويًا
+      const nowISO = new Date().toISOString();
+      db.exec('CREATE TABLE IF NOT EXISTS BankStatementLine (id TEXT PRIMARY KEY, bankCode TEXT NOT NULL, date TEXT NOT NULL, description TEXT, amount REAL NOT NULL, direction TEXT NOT NULL DEFAULT \'IN\', matchedVoucherId TEXT, matchedAt TEXT, source TEXT DEFAULT \'PASTE\', createdAt TEXT NOT NULL)');
+      if (Array.isArray(a.rows) && a.rows.length) {
+        const ins = db.prepare('INSERT OR REPLACE INTO BankStatementLine (id, bankCode, date, description, amount, direction, matchedVoucherId, matchedAt, source, createdAt) VALUES (?,?,?,?,?,?,?,?,?,?)');
+        let n = 0;
+        for (const r of a.rows.slice(0, 500)) {
+          const amt = Number(r.amount);
+          if (!r.id || !r.date || !Number.isFinite(amt) || amt === 0) continue;
+          ins.run(String(r.id).slice(0, 60), String(r.bankCode || 'MAIN').slice(0, 40), String(r.date).slice(0, 10), String(r.description || '').slice(0, 300), Math.abs(amt), r.direction === 'OUT' ? 'OUT' : 'IN', null, null, String(r.source || 'PASTE').slice(0, 30), nowISO);
+          n++;
+        }
+        payload = { ok: true, action: 'bank-line-insert', inserted: n, at: nowISO };
+      } else if (a.mark && a.mark.id) {
+        if (a.mark.voucherId) {
+          const r = db.prepare("UPDATE BankStatementLine SET matchedVoucherId = ?, matchedAt = ? WHERE id = ? AND matchedVoucherId IS NULL").run(String(a.mark.voucherId).slice(0, 60), nowISO, String(a.mark.id).slice(0, 60));
+          payload = { ok: r.changes > 0, action: 'bank-line-confirm', changes: r.changes, at: nowISO };
+        } else {
+          const r = db.prepare("UPDATE BankStatementLine SET matchedVoucherId = NULL, matchedAt = NULL WHERE id = ?").run(String(a.mark.id).slice(0, 60));
+          payload = { ok: r.changes > 0, action: 'bank-line-unconfirm', changes: r.changes, at: nowISO };
+        }
+      } else if (a.list) {
+        const rows = db.prepare('SELECT * FROM BankStatementLine WHERE bankCode = ? ORDER BY date DESC LIMIT ?').all(String(a.bankCode || 'MAIN').slice(0, 40), Math.min(Number(a.list) || 200, 500));
+        payload = { ok: true, action: 'bank-line-list', rows, at: nowISO };
+      } else if (a.clear) {
+        const r = db.prepare('DELETE FROM BankStatementLine WHERE bankCode = ? AND matchedVoucherId IS NULL').run(String(a.clear).slice(0, 40));
+        payload = { ok: true, action: 'bank-line-clear', cleared: r.changes, at: nowISO };
+      } else throw new Error('وسائط bank-line غير صالحة (rows أو mark أو list أو clear)');
+      db.close();
+    } else if (action === 'crmOp') { // v123: عمليات CRM — جداول تُنشأ تلقائيًا عند أول استخدام، قوائم بيضاء صريحة
+      const nowISO = new Date().toISOString();
+      db.exec('CREATE TABLE IF NOT EXISTS CrmLead (id TEXT PRIMARY KEY, code TEXT NOT NULL, name TEXT NOT NULL, company TEXT, phone TEXT, source TEXT, status TEXT NOT NULL DEFAULT \'NEW\', assignedTo TEXT, customerId TEXT, note TEXT, createdAt TEXT NOT NULL, updatedAt TEXT NOT NULL)');
+      db.exec('CREATE TABLE IF NOT EXISTS CrmOpportunity (id TEXT PRIMARY KEY, code TEXT NOT NULL, title TEXT NOT NULL, leadId TEXT, customerId TEXT, stage TEXT NOT NULL DEFAULT \'NEW\', value REAL DEFAULT 0, probability INTEGER DEFAULT 30, expectedDate TEXT, note TEXT, createdAt TEXT NOT NULL, updatedAt TEXT NOT NULL)');
+      db.exec('CREATE TABLE IF NOT EXISTS CrmInteraction (id TEXT PRIMARY KEY, kind TEXT NOT NULL, partyType TEXT NOT NULL, partyId TEXT, partyName TEXT, direction TEXT DEFAULT \'OUT\', summary TEXT, at TEXT NOT NULL, by TEXT, createdAt TEXT NOT NULL, updatedAt TEXT NOT NULL)');
+      db.exec('CREATE TABLE IF NOT EXISTS CrmTask (id TEXT PRIMARY KEY, title TEXT NOT NULL, partyType TEXT, partyId TEXT, partyName TEXT, dueDate TEXT, done INTEGER DEFAULT 0, doneAt TEXT, note TEXT, by TEXT, createdAt TEXT NOT NULL, updatedAt TEXT NOT NULL)');
+      db.exec('CREATE TABLE IF NOT EXISTS CrmCampaign (id TEXT PRIMARY KEY, name TEXT NOT NULL, channel TEXT, cost REAL DEFAULT 0, leadsCount INTEGER DEFAULT 0, wonCount INTEGER DEFAULT 0, revenue REAL DEFAULT 0, startAt TEXT, endAt TEXT, note TEXT, createdAt TEXT NOT NULL, updatedAt TEXT NOT NULL)');
+      // v129: ترحيل قواعد البيانات القائمة — الجداول الثلاثة أُنشئت في v123 بلا عمود updatedAt بينما الحفظ يختمه إلزاميًا (بلاغ #12: حفظ المهام/التفاعلات/الحملات معطل)
+      ['CrmInteraction', 'CrmTask', 'CrmCampaign'].forEach(function (t3) {
+        try { db.exec('ALTER TABLE ' + t3 + ' ADD COLUMN updatedAt TEXT'); } catch (e3) { if (!/duplicate column/i.test(String(e3.message || e3))) throw e3; }
+      });
+      db.exec('CREATE INDEX IF NOT EXISTS IX_CrmLead_status ON CrmLead(status)');
+      db.exec('CREATE INDEX IF NOT EXISTS IX_CrmOpp_stage ON CrmOpportunity(stage)');
+      db.exec('CREATE INDEX IF NOT EXISTS IX_CrmInter_party ON CrmInteraction(partyType, partyId)');
+      db.exec('CREATE INDEX IF NOT EXISTS IX_CrmTask_due ON CrmTask(dueDate, done)');
