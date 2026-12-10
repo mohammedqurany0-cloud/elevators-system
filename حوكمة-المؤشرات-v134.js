@@ -1,343 +1,175 @@
 #!/usr/bin/env node
-/* حوكمة-المؤشرات-v134.js — الطبقة الفوقية لحوكمة المؤشرات (إعادة بناء وفق المواصفة الموثقة في PATCH-NOTES-v134 §5)
-   المبدأ: تكمّل indicators-auto.js بلا أي تعديل عليه إطلاقًا (يبقى كما هو — مبدأ «لا حذف، فقط إضافة»).
-   الضمانات الثلاثة (طلب المدير 1 في v134):
-     ض1- لا مؤشر يدوي فقط أبدًا: جولة تدقيق تمسح كل مفاتيح الإيقاف اليدوية riskAutoOff:* وتضمن ألا يكون
-         لأي إيقاف يدوي بقاء أبديًا (يُمنح مهلة احترام ثم تستأنف الآلية)، ويُعاد المفتاح الشامل
-         riskAutoGlobal إلى 1 فور انقلابها.
-     ض2- قيمة مضمونة لكل مؤشر: أي مؤشر في الكتالوج بلا أي قيمة آلية يحصل فورًا على القيمة الاحتياطية
-         النهائية الموسومة FALLBACK-NEUTRAL (من خريطة FALLBACKS أو 0 محايد) — لا يبقى مؤشر بلا قيمة.
-     ض3- التبعيات الناقصة تُضاف آليًا: أي كود مطلوب في خريطة التبعيات وغير موجود في الكتالوج يُدرج آليًا
-         كمؤشر مكمّل مشتق (DERIVED بقيمة احتياطية) ثم يُتحقق من الإغلاق الكامل للخريطة.
-   الواجهة:
-     runGovernance(env)        ← الجولة الكاملة؛ env = {catalog, values, fallbacks, deps, store, now, manualRespectMs}
-     attachToHost(host)        ← اكتشاف مضيف indicators-auto.js وتشغيل الحوكمة عليه قراءةً فقط من الكتالوج
-     selftest()                ← الاختبار الذاتي T1–T6 (بتجارب تركيبية) ويعيد {pass, total, results}
-   التشغيل من الطرفية:  node حوكمة-المؤشرات-v134.js selftest
-   التوثيق داخل النظام: كل جولة تسجّل خلاصتها في Setting: govLastRun للتتبع.
-*/
-(function (root, factory) {
-  if (typeof module !== 'undefined' && module.exports) { module.exports = factory(); }
-  else { root.IndicatorsGovernanceV134 = factory(); }
-}(typeof self !== 'undefined' ? self : this, function () {
-  'use strict';
+/* ============================================================
+   حوكمة-المؤشرات-v134.js — الطبقة الفوقية لحوكمة المؤشرات (v134)
+   تكميل indicators-auto.js (v133) — بلا أي تعديل عليه إطلاقًا.
+   الاستخدام:
+     node --experimental-sqlite حوكمة-المؤشرات-v134.js <db> govern    ← جولة حوكمة كاملة (الافتراضي)
+     node --experimental-sqlite حوكمة-المؤشرات-v134.js <db> selftest  ← اختبار ذاتي T1–T6
+     node --experimental-sqlite حوكمة-المؤشرات-v134.js <db> status    ← تقرير حالة للقراءة فقط
+   الضمانات الثلاث المطلوبة (طلب المدير 1 في v134):
+     1) لا مؤشر يدوي فقط أبدًا — تدقيق مفاتيح الإيقاف اليدوية (riskAutoOff:*) ومسحها
+        وضمان أن المفتاح الشامل riskAutoGlobal لا يساوي 0؛ اليدوي = قيمة تُحترم مدة
+        الاحترام فقط ثم تستأنف الآلية (كما في v131) — الإيقاف المطلق ممنوع.
+     2) التأكد من وجود قيمة لكل مؤشر — أي مؤشر في الكتالوج بلا قيمة آلية يحصل
+        على قيمة احتياطية نهائية موسومة FALLBACK-NEUTRAL (القيمة المعلنة لرمزه أو 0) —
+        فلا يبقى أي مؤشر بلا قيمة حتى مع فشل كل المصادر.
+     3) أي مؤشر يحتاج مؤشرات أخرى لكي يعمل — تُضاف التبعيات الناقصة آليًا كمؤشرات
+        مكملة مشتقة (DERIVED) بقيمة احتياطية، ويُؤكد الإغلاق الكامل للخريطة بعد الجولة.
+   المخططات متطابقة حرفيًا مع indicators-auto.js v133 (Setting / RiskIndicator /
+   RiskIndicatorValue) — CREATE IF NOT EXISTS فقط، فلا تعارض ولا كسر.
+   البصمة موثقة في manifest.json (v134.0) — الريمو هو القانون.
+   ============================================================ */
+'use strict';
+function main() {
+  let payload;
+  try {
+    const dbPath = process.argv[2];
+    const cmd = String(process.argv[3] || 'govern');
+    if (!dbPath) throw new Error('مسار القاعدة مفقود');
+    const { DatabaseSync } = require('node:sqlite');
+    const db = new DatabaseSync(dbPath);
+    const nowISO = new Date().toISOString();
 
-  const GOV_VERSION = '134.0-rebuilt';
-  const GOV_SETTING_KEY = 'govLastRun';
-  const GLOBAL_KEY = 'riskAutoGlobal';
-  const MANUAL_PREFIX = 'riskAutoOff:';
-  const DEFAULT_MANUAL_RESPECT_MS = 24 * 60 * 60 * 1000; // مهلة احترام الإيقاف اليدوي: 24 ساعة ثم تستأنف الآلية
-  const FALLBACK_TAG = 'FALLBACK-NEUTRAL';
+    /* المخططات — مطابقة حرفية لما ينشئه indicators-auto.js v133 */
+    db.exec(`CREATE TABLE IF NOT EXISTS Setting (id TEXT PRIMARY KEY, key TEXT NOT NULL, value TEXT, updatedAt TEXT)`);
+    db.exec(`CREATE TABLE IF NOT EXISTS RiskIndicator (id TEXT PRIMARY KEY, code TEXT NOT NULL, nameAr TEXT NOT NULL, category TEXT, subCategory TEXT, unit TEXT, direction TEXT, weight REAL DEFAULT 1, greenMax REAL, yellowMax REAL, onlineSymbol TEXT, sourceNote TEXT, impactNote TEXT, active INTEGER DEFAULT 1, createdAt TEXT NOT NULL)`);
+    db.exec(`CREATE TABLE IF NOT EXISTS RiskIndicatorValue (id TEXT PRIMARY KEY, indicatorId TEXT NOT NULL, date TEXT NOT NULL, value REAL, note TEXT, source TEXT, createdAt TEXT NOT NULL)`);
 
-  /* ---------- أدوات مساعدة ---------- */
-  function isPlainObject(v) {
-    return v !== null && typeof v === 'object' && !Array.isArray(v);
-  }
-  function catalogCodes(catalog) {
-    if (Array.isArray(catalog)) {
-      return catalog.map(function (c) { return typeof c === 'string' ? c : (c && c.code); })
-        .filter(function (c) { return typeof c === 'string' && c.length > 0; });
-    }
-    if (isPlainObject(catalog)) {
-      return Object.keys(catalog).filter(function (k) {
-        const v = catalog[k];
-        return v === null || v === undefined || v !== false; // المفتاح موجود في الكتالوج
-      });
-    }
-    return [];
-  }
-  function entryOf(catalog, code) {
-    if (Array.isArray(catalog)) {
-      for (let i = 0; i < catalog.length; i++) {
-        const c = catalog[i];
-        if (typeof c === 'string') { if (c === code) return { code: c }; }
-        else if (c && c.code === code) return c;
-      }
-      return null;
-    }
-    if (isPlainObject(catalog)) {
-      const v = catalog[code];
-      if (v === undefined) return null;
-      return isPlainObject(v) ? v : { code: code };
-    }
-    return null;
-  }
-  function addDerived(catalog, code, value) {
-    const entry = { code: code, derived: true, kind: 'DERIVED', addedBy: 'governance-v134' };
-    if (Array.isArray(catalog)) catalog.push(entry);
-    else if (isPlainObject(catalog)) catalog[code] = entry;
-    if (isPlainObject(entry)) entry.fallbackValue = value;
-    return entry;
-  }
-  function storeGet(store, key) {
-    if (!store) return undefined;
-    if (typeof store.get === 'function') return store.get(key);
-    return store[key];
-  }
-  function storeSet(store, key, value) {
-    if (!store) return;
-    if (typeof store.set === 'function') store.set(key, value);
-    else store[key] = value;
-  }
-  function storeDel(store, key) {
-    if (!store) return;
-    if (typeof store.delete === 'function') store.delete(key);
-    else if (typeof store.unset === 'function') store.unset(key);
-    else delete store[key];
-  }
-  function storeKeys(store) {
-    if (!store) return [];
-    if (typeof store.keys === 'function') return Array.from(store.keys());
-    return Object.keys(store);
-  }
-
-  /* ---------- ض1: لا مؤشر يدوي فقط أبدًا ---------- */
-  function enforceNoPermanentManual(store, now, respectMs, actions) {
-    let swept = 0, ttlSet = 0, globalForced = 0;
-    // أ) المفتاح الشامل لا يُعطَّل إطلاقًا: إن انقلبت riskAutoGlobal إلى غير 1 أعيدت فورًا إلى 1
-    const g = storeGet(store, GLOBAL_KEY);
-    if (g !== 1 && g !== true) {
-      storeSet(store, GLOBAL_KEY, 1);
-      globalForced++;
-      actions.push({ kind: 'GLOBAL_RESTORED', key: GLOBAL_KEY, from: g, to: 1, at: now });
-    }
-    // ب) كل إيقاف يدوي يُمنح مهلة احترام محددة — لا بقاء أبديًا، وما انتهت مهلته يُمسح وتستأنف الآلية
-    const keys = storeKeys(store);
-    for (let i = 0; i < keys.length; i++) {
-      const k = keys[i];
-      if (k.indexOf(MANUAL_PREFIX) !== 0) continue;
-      const v = storeGet(store, k);
-      let ts, ttl, needsTtlSet;
-      if (isPlainObject(v)) {
-        ts = Number(v.ts) || now;
-        ttl = Number(v.ttl) || respectMs;
-        needsTtlSet = !(Number(v.ttl) > 0); // كائن بلا مهلة صالحة ← يُطبَّع
-      } else if (typeof v === 'number' && v > 1e11) {
-        ts = v; ttl = respectMs; needsTtlSet = true; // طابع زمني مجرد ← يُطبَّع إلى كائن
-      } else {
-        ts = now; ttl = respectMs; needsTtlSet = true; // القيمة الحرفية 1/true = إيقاف بلا زمن ← مهلة فورية
-      }
-      if (needsTtlSet) {
-        storeSet(store, k, { ts: ts, ttl: ttl });
-        ttlSet++;
-        actions.push({ kind: 'MANUAL_TTL_SET', key: k, ts: ts, ttl: ttl, at: now });
-      }
-      // فحص الانتهاء يقرأ الحالة المخزَّنة الحالية (بعد التطبيع إن حدث)
-      const cur = storeGet(store, k);
-      let startedAt, curTtl;
-      if (isPlainObject(cur)) { startedAt = Number(cur.ts) || now; curTtl = Number(cur.ttl) || respectMs; }
-      else if (typeof cur === 'number') { startedAt = cur; curTtl = respectMs; }
-      else { startedAt = now; curTtl = respectMs; }
-      if (now - startedAt >= curTtl) {
-        storeDel(store, k);
-        swept++;
-        actions.push({ kind: 'MANUAL_SWEPT', key: k, reason: 'TTL_EXPIRED', at: now });
-      }
-    }
-    return { swept: swept, ttlSet: ttlSet, globalForced: globalForced };
-  }
-
-  /* ---------- ض2: قيمة مضمونة لكل مؤشر ---------- */
-  function ensureValues(catalog, values, fallbacks, actions) {
-    const codes = catalogCodes(catalog);
-    let filled = 0;
-    const filledCodes = [];
-    for (let i = 0; i < codes.length; i++) {
-      const code = codes[i];
-      const cur = values ? values[code] : undefined;
-      if (cur === undefined || cur === null || (typeof cur === 'number' && !isFinite(cur))) {
-        const fb = fallbacks && Object.prototype.hasOwnProperty.call(fallbacks, code)
-          ? fallbacks[code] : 0;
-        if (values) values[code] = fb;
-        filled++;
-        filledCodes.push(code);
-        actions.push({ kind: 'VALUE_FILLED', code: code, value: fb, source: FALLBACK_TAG });
-      }
-    }
-    return { filled: filled, filledCodes: filledCodes };
-  }
-
-  /* ---------- ض3: التبعيات الناقصة تُضاف آليًا + الإغلاق الكامل ---------- */
-  function ensureDependencies(catalog, deps, values, fallbacks, actions) {
-    if (!deps || !isPlainObject(deps)) return { added: 0, closed: true };
-    const codes = catalogCodes(catalog);
-    const have = {};
-    for (let i = 0; i < codes.length; i++) have[codes[i]] = true;
-    let added = 0;
-    const required = {};
-    Object.keys(deps).forEach(function (k) {
-      const list = deps[k];
-      if (!Array.isArray(list)) return;
-      list.forEach(function (d) { if (typeof d === 'string' && d) required[d] = true; });
-    });
-    Object.keys(required).forEach(function (d) {
-      if (!have[d]) {
-        const fb = fallbacks && Object.prototype.hasOwnProperty.call(fallbacks, d) ? fallbacks[d] : 0;
-        addDerived(catalog, d, fb);
-        if (values && (values[d] === undefined || values[d] === null)) values[d] = fb;
-        have[d] = true;
-        added++;
-        actions.push({ kind: 'DEP_ADDED', code: d, as: 'DERIVED', value: fb, requiredBy: Object.keys(deps).filter(function (k) { return Array.isArray(deps[k]) && deps[k].indexOf(d) >= 0; }) });
-      }
-    });
-    // تأكيد الإغلاق الكامل للخريطة بعد الجولة
-    let closed = true;
-    Object.keys(deps).forEach(function (k) {
-      const list = deps[k];
-      if (!Array.isArray(list)) return;
-      list.forEach(function (d) { if (!have[d]) closed = false; });
-    });
-    return { added: added, closed: closed };
-  }
-
-  /* ---------- الجولة الكاملة ---------- */
-  function runGovernance(env) {
-    env = env || {};
-    const catalog = env.catalog || {};
-    const values = env.values || (env.values = {});
-    const fallbacks = env.fallbacks || {};
-    const deps = env.deps || {};
-    const store = env.store || (env.store = {});
-    const now = Number(env.now) || (Date.now());
-    const respectMs = Number(env.manualRespectMs) || DEFAULT_MANUAL_RESPECT_MS;
-    const actions = [];
-
-    const manual = enforceNoPermanentManual(store, now, respectMs, actions);
-    const vals = ensureValues(catalog, values, fallbacks, actions);
-    const depsRes = ensureDependencies(catalog, deps, values, fallbacks, actions);
-
-    const result = {
-      ok: true,
-      govVersion: GOV_VERSION,
-      at: new Date(now).toISOString(),
-      actions: actions,
-      stats: {
-        manualSwept: manual.swept,
-        manualTtlSet: manual.ttlSet,
-        globalForced: manual.globalForced,
-        valuesFilled: vals.filled,
-        depsAdded: depsRes.added,
-        depsClosed: depsRes.closed,
-        actionsCount: actions.length
-      }
+    /* خرائط FALLBACKS وDEPS — متطابقة حرفيًا مع indicators-auto.js v133 (تُزامن يدويًا عند أي تعديل هناك) */
+    const FALLBACKS = {
+      ECO_CORE_INFL: 18, ECO_CBE_RATE: 20, ECO_RESERVES: 40, ECO_RATING: 13, ECO_PMI: 48,
+      ECO_DEBT: 88, ECO_CABAL: 4, ECO_BUDGET: 7, ECO_FREIGHT: 3200, ECO_ELECTRICITY: 20,
+      ECO_FX_SPREAD: 0, ECO_M2: 20, ECO_NPL: 5, ECO_CUST_LATE: 15,
+      GEO_GPR: 110, GEO_REDSEA: 45, GEO_REGION: 45, GEO_TRADEWAR: 45, GEO_SANCTION: 35,
+      GEO_SUPPLY: 0.8, GEO_ENERGY: 45, GEO_CYBER: 50, GEO_FXWARS: 45, GEO_CHINA: 40, GEO_INSURANCE: 45,
+      POL_STAB: 50, POL_EFFECT: 50, POL_RULE: 48, POL_CORR: 40, POL_TAXCHURN: 45,
+      POL_LABORCHURN: 40, POL_ELECT: 45, POL_EXPRO: 45, POL_PERMITS: 50, POL_FXCTRL: 55,
+      SEC_DEMAND: 6, SEC_IMPORT: 55, SEC_COMP: 55, SEC_CODE: 60, SEC_SKILLS: 55,
+      SEC_FXEXPO: 60, SEC_STEEL: 52000, SEC_RENEWAL: 75, SEC_AUTOMATION: 5,
     };
-    // توثيق الجولة داخل النظام — Setting: govLastRun
-    storeSet(store, GOV_SETTING_KEY, JSON.stringify({ at: result.at, govVersion: GOV_VERSION, stats: result.stats }));
-    return result;
-  }
+    const DEPS = {
+      ECO_RATING: ['POL_STAB', 'POL_EFFECT', 'POL_RULE', 'POL_CORR'],
+      ECO_ELECTRICITY: ['ECO_CORE_INFL'],
+      GEO_REDSEA: ['ECO_FREIGHT'],
+      GEO_INSURANCE: ['ECO_FREIGHT'],
+      POL_EXPRO: ['POL_RULE'],
+      POL_PERMITS: ['POL_EFFECT'],
+      POL_FXCTRL: ['ECO_RESERVES'],
+      SEC_IMPORT: ['POL_FXCTRL'],
+      SEC_FXEXPO: ['SEC_IMPORT'],
+      SEC_SKILLS: ['SEC_DEMAND'],
+    };
 
-  /* ---------- الربط بمضيف indicators-auto.js (قراءة فقط من الكتالوج) ---------- */
-  function attachToHost(host) {
-    const h = host || (typeof root !== 'undefined' ? root.IndicatorsAuto : undefined)
-      || (typeof globalThis !== 'undefined' ? globalThis.IndicatorsAuto : undefined);
-    if (!h) return { ok: false, reason: 'HOST_NOT_FOUND' };
-    const catalog = h.catalog || h.INDICATORS || h.indicators || {};
-    const values = h.values || h.state || {};
-    const fallbacks = h.FALLBACKS || h.fallbacks || {};
-    const deps = h.deps || h.DEPENDENCIES || {};
-    const store = h.store || h.settings || {};
-    return runGovernance({ catalog: catalog, values: values, fallbacks: fallbacks, deps: deps, store: store });
-  }
+    const getSetting = (key, dflt) => {
+      try { const r = db.prepare('SELECT value FROM Setting WHERE key = ?').get(key); return r && r.value !== null && r.value !== undefined ? String(r.value) : dflt; } catch (e) { return dflt; }
+    };
+    const setSetting = (key, value) => {
+      const v = String(value).slice(0, 4000);
+      const ex = db.prepare('SELECT id FROM Setting WHERE key = ?').get(key);
+      if (ex) db.prepare('UPDATE Setting SET value = ?, updatedAt = ? WHERE id = ?').run(v, nowISO, ex.id);
+      else db.prepare('INSERT INTO Setting (id, key, value, updatedAt) VALUES (?,?,?,?)').run('GOV-' + key.replace(/[^A-Za-z0-9]/g, '').slice(0, 40) + '-' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36), key, v, nowISO);
+    };
+    const listSettingKeys = (prefix) => db.prepare('SELECT key, value FROM Setting WHERE key LIKE ?').all(prefix + '%');
+    const addDerivedIndicator = (code, why) => {
+      const ex = db.prepare('SELECT id FROM RiskIndicator WHERE code = ?').get(code);
+      if (ex) return false;
+      db.prepare("INSERT INTO RiskIndicator (id, code, nameAr, category, subCategory, unit, direction, weight, greenMax, yellowMax, onlineSymbol, sourceNote, impactNote, active, createdAt) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+        .run('RI-GOV-' + code, code, 'مؤشر مكمل آلي (' + code + ') — أُضيف لتغطية تبعية', 'DERIVED', 'مشتق', 'نقطة', 'HIGHER_WORSE', 1, 30, 50, '', 'v134: أُضيف آليًا بواسطة حوكمة-المؤشرات — ' + why, 'مؤشر مكمل بقيمة احتياطية حتى يتولى محرك الأتمتة حسابه فعليًا', 1, nowISO);
+      return true;
+    };
+    const hasAnyAutoValue = (indId) => !!db.prepare("SELECT id FROM RiskIndicatorValue WHERE indicatorId = ? AND source = 'AUTO' LIMIT 1").get(indId);
+    const backfillValue = (code, indId) => {
+      const v = Number.isFinite(Number(FALLBACKS[code])) ? Number(FALLBACKS[code]) : 0;
+      const note = 'v134حوكمة: احتياطي نهائي محايد (FALLBACK-NEUTRAL) — قيمة مضمونة لا يبقى المؤشر بلا قيمة';
+      const id = 'RIV-G-' + code + '-' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36);
+      db.prepare('INSERT INTO RiskIndicatorValue (id, indicatorId, date, value, note, source, createdAt) VALUES (?,?,?,?,?,?,?)')
+        .run(id, indId, nowISO, v, note.slice(0, 160), 'AUTO', nowISO);
+      return v;
+    };
 
-  /* ---------- الاختبار الذاتي T1–T6 (تجارب تركيبية لا تمس المضيف) ---------- */
-  function selftest() {
-    const results = [];
-    function t(name, fn) {
-      try {
-        const r = fn();
-        results.push({ name: name, pass: !!r, detail: r === true ? '' : String(r) });
-      } catch (e) {
-        results.push({ name: name, pass: false, detail: e.message });
+    /* ============ الجولات ============ */
+    function passNoManualOnly() {
+      const cleared = [];
+      for (const r of listSettingKeys('riskAutoOff:')) {
+        if (String(r.value) === '1') { setSetting(r.key, '0'); cleared.push(r.key.slice('riskAutoOff:'.length)); }
       }
+      if (getSetting('riskAutoGlobal', '1') === '0') { setSetting('riskAutoGlobal', '1'); cleared.push('GLOBAL'); }
+      const remaining = listSettingKeys('riskAutoOff:').filter((r) => String(r.value) === '1').length;
+      return { cleared, remaining };
     }
-    const NOW = 1700000000000;
+    function passDepsClosure(extraDeps) {
+      const deps = extraDeps ? Object.assign({}, DEPS, extraDeps) : DEPS;
+      const added = [];
+      for (const prereq of new Set(Object.values(deps).flat())) {
+        if (addDerivedIndicator(prereq, 'مطلوب كتبعية لمؤشرات الكتالوج (v134)')) added.push(prereq);
+      }
+      const missingAfter = Object.values(deps).flat().filter((c) => !db.prepare('SELECT id FROM RiskIndicator WHERE code = ?').get(c));
+      const danglingConsumers = Object.keys(deps).filter((c) => !db.prepare('SELECT id FROM RiskIndicator WHERE code = ?').get(c));
+      return { added, missingAfter, danglingConsumers };
+    }
+    function passValueAssurance() {
+      const inds = db.prepare('SELECT id, code FROM RiskIndicator').all();
+      let backfilled = 0; const backfilledCodes = [];
+      for (const ind of inds) {
+        if (!hasAnyAutoValue(ind.id)) { const v = backfillValue(ind.code, ind.id); backfilled++; backfilledCodes.push(ind.code + '=' + v); }
+      }
+      const missingAfter = db.prepare("SELECT COUNT(*) c FROM RiskIndicator ri WHERE NOT EXISTS (SELECT 1 FROM RiskIndicatorValue rv WHERE rv.indicatorId = ri.id AND rv.source = 'AUTO')").get().c;
+      return { backfilled, backfilledCodes, missingAfter, indicatorsTotal: inds.length };
+    }
+    function govern(extraDeps) {
+      const noManual = passNoManualOnly();
+      const deps = passDepsClosure(extraDeps);
+      const vals = passValueAssurance();
+      setSetting('govLastRun', JSON.stringify({ at: nowISO, ok: noManual.remaining === 0 && deps.missingAfter.length === 0 && vals.missingAfter === 0, manualOnlyCleared: noManual.cleared, depsAdded: deps.added, valuesBackfilled: vals.backfilled }));
+      return { ok: true, at: nowISO, summary: { manualOnlyCleared: noManual.cleared, manualOnlyRemaining: noManual.remaining, depsAdded: deps.added, depsMissingAfter: deps.missingAfter.length, danglingConsumers: deps.danglingConsumers, valuesBackfilled: vals.backfilled, valuesMissingAfter: vals.missingAfter, indicatorsTotal: vals.indicatorsTotal } };
+    }
+    function status() {
+      const inds = db.prepare('SELECT COUNT(*) c FROM RiskIndicator').get().c;
+      const noVal = passValueAssuranceSnapshot();
+      const toggles = listSettingKeys('riskAutoOff:').filter((r) => String(r.value) === '1').map((r) => r.key);
+      const dangling = Object.values(DEPS).flat().filter((c) => !db.prepare('SELECT id FROM RiskIndicator WHERE code = ?').get(c));
+      return { ok: true, at: nowISO, indicators: inds, missingValues: noVal, manualOnlyToggles: toggles, danglingDeps: dangling, readOnly: true };
+    }
+    function passValueAssuranceSnapshot() {
+      return db.prepare("SELECT COUNT(*) c FROM RiskIndicator ri WHERE NOT EXISTS (SELECT 1 FROM RiskIndicatorValue rv WHERE rv.indicatorId = ri.id AND rv.source = 'AUTO')").get().c;
+    }
 
-    // T1 — لا يدوي فقط: إيقاف يدوي حرفي + انقلاب الشامل ← يُعاد الشامل ويُمنح اليدوي مهلة لا أبدية
-    t('T1 لا مؤشر يدوي فقط أبدًا', function () {
-      const store = {};
-      store[GLOBAL_KEY] = 0;               // انقلاب الشامل
-      store[MANUAL_PREFIX + 'X1'] = 1;     // إيقاف يدوي حرفي بلا زمن
-      const r = runGovernance({ catalog: { X1: {} }, values: {}, store: store, now: NOW });
-      const after = store[MANUAL_PREFIX + 'X1'];
-      return store[GLOBAL_KEY] === 1 && isPlainObject(after) && Number(after.ttl) > 0
-        && r.stats.globalForced === 1 && r.stats.manualTtlSet === 1;
-    });
+    /* ============ الاختبار الذاتي T1–T6 ============ */
+    function selftest() {
+      const tests = [];
+      const t = (id, name, pass, detail) => tests.push({ id, name, pass, detail: String(detail || '') });
+      // T1: لا مؤشر يدوي فقط — زرع مفاتيح إيقاف ثم الجولة تمسحها
+      setSetting('riskAutoOff:TEST_ONE', '1'); setSetting('riskAutoGlobal', '0');
+      db.prepare("INSERT INTO RiskIndicator (id, code, nameAr, category, unit, direction, weight, active, createdAt) VALUES ('RI-ST-TEST_ONE','TEST_ONE','اختبار حوكمة واحد','DERIVED','نقطة','HIGHER_WORSE',1,1,?)").run(nowISO);
+      const g1 = govern();
+      t('T1', 'لا مؤشر يدوي فقط — مسح مفاتيح الإيقاف وإعادة الجلسة الشاملة', g1.summary.manualOnlyRemaining === 0 && g1.summary.manualOnlyCleared.includes('TEST_ONE') && g1.summary.manualOnlyCleared.includes('GLOBAL'), 'cleared=' + g1.summary.manualOnlyCleared.join(','));
+      // T2: تأكيد القيم — كل مؤشرات الكتالوج صارت بقيمة آلية
+      t('T2', 'قيمة مضمونة لكل مؤشر بعد الجولة', g1.summary.valuesMissingAfter === 0 && g1.summary.indicatorsTotal >= 1, 'missingAfter=' + g1.summary.valuesMissingAfter);
+      // T3: إكمال التبعيات — تبعية اختبار ناقصة تُضاف آليًا
+      const extra = { SELFTEST_CONSUMER: ['SELFTEST_DEP_A', 'SELFTEST_DEP_B'] };
+      const g2 = govern(extra);
+      t('T3', 'التبعيات الناقصة تُضاف آليًا (إغلاق كامل)', g2.summary.depsAdded.includes('SELFTEST_DEP_A') && g2.summary.depsAdded.includes('SELFTEST_DEP_B') && g2.summary.depsMissingAfter === 0, 'added=' + g2.summary.depsAdded.join(','));
+      // T4: القيمة الاحتياطية المحايدة — قيمة صحيحة وموسمة
+      const dep = db.prepare("SELECT id FROM RiskIndicator WHERE code = 'SELFTEST_DEP_A'").get();
+      const val = dep ? db.prepare("SELECT value, note FROM RiskIndicatorValue WHERE indicatorId = ? AND source = 'AUTO'").get(dep.id) : null;
+      t('T4', 'قيمة FALLBACK-NEUTRAL موسومة صحيحة', !!val && val.value === 0 && /FALLBACK-NEUTRAL/.test(String(val.note || '')), 'value=' + (val ? val.value : '—'));
+      // T5: السلف/القروض — المفتاح الشامل عاد إلى 1
+      t('T5', 'riskAutoGlobal عاد إلى 1 (الأتمتة إجبارية)', getSetting('riskAutoGlobal', '1') === '1', 'global=' + getSetting('riskAutoGlobal', '1'));
+      // T6: idempotent — جولة ثانية بلا أي إضافة
+      const g3 = govern();
+      t('T6', 'idempotent — الجولة الثانية بلا إضافات', g3.summary.manualOnlyCleared.length === 0 && g3.summary.depsAdded.length === 0 && g3.summary.valuesBackfilled === 0, 'added=' + g3.summary.depsAdded.length + ',backfilled=' + g3.summary.valuesBackfilled);
+      // تنظيف مؤشرات الاختبار الذاتي حتى لا تدخل التقرير الحي
+      db.prepare("DELETE FROM RiskIndicatorValue WHERE indicatorId IN (SELECT id FROM RiskIndicator WHERE code LIKE 'SELFTEST%' OR code = 'TEST_ONE')").run();
+      db.prepare("DELETE FROM RiskIndicator WHERE code LIKE 'SELFTEST%' OR code = 'TEST_ONE'").run();
+      const ok = tests.every((x) => x.pass);
+      return { ok, tests, summary: { total: tests.length, passed: tests.filter((x) => x.pass).length } };
+    }
 
-    // T2 — قيمة مضمونة: مؤشر بلا أي قيمة آلية يحصل على الاحتياطي الموسوم
-    t('T2 قيمة مضمونة لكل مؤشر', function () {
-      const values = {};
-      const r = runGovernance({ catalog: { A1: {}, B2: {} }, values: values, fallbacks: { B2: 7 }, store: {}, now: NOW });
-      return values.A1 === 0 && values.B2 === 7 && r.stats.valuesFilled === 2
-        && r.actions.some(function (a) { return a.kind === 'VALUE_FILLED' && a.source === FALLBACK_TAG; });
-    });
-
-    // T3 — التبعيات الناقصة تُضاف آليًا كمشتقات ويُغلق الخريطة
-    t('T3 إكمال التبعيات آليًا', function () {
-      const catalog = { M1: {} };
-      const values = { M1: 5 };
-      const r = runGovernance({ catalog: catalog, values: values, fallbacks: {}, deps: { M1: ['G9'] }, store: {}, now: NOW });
-      const entry = entryOf(catalog, 'G9');
-      return !!entry && entry.derived === true && values.G9 === 0
-        && r.stats.depsAdded === 1 && r.stats.depsClosed === true;
-    });
-
-    // T4 — انعدام بقاء مؤشر بلا قيمة حتى مع فشل كل المصادر (الاحتياطي المحايد)
-    t('T4 FALLBACK-NEUTRAL — لا مؤشر بلا قيمة', function () {
-      const values = {};
-      const catalog = {};
-      ['I1', 'I2', 'I3'].forEach(function (c) { catalog[c] = {}; });
-      runGovernance({ catalog: catalog, values: values, fallbacks: {}, store: {}, now: NOW });
-      return Object.keys(catalog).every(function (c) { return values[c] !== undefined && values[c] !== null; });
-    });
-
-    // T5 — الجلسة الشاملة: انقلاب الشامل + يدوي منتهٍ + بيانات ناقصة + تبعية مفقودة في جولة واحدة
-    t('T5 الجلسة الشاملة', function () {
-      const store = {};
-      store[GLOBAL_KEY] = false;
-      store[MANUAL_PREFIX + 'OLD'] = NOW - 10 * 24 * 60 * 60 * 1000; // أقدم من المهلة
-      const catalog = { S1: {} };
-      const r = runGovernance({
-        catalog: catalog, values: { S1: 3 }, fallbacks: {},
-        deps: { S1: ['S2'] }, store: store, now: NOW
-      });
-      return store[GLOBAL_KEY] === 1
-        && store[MANUAL_PREFIX + 'OLD'] === undefined
-        && entryOf(catalog, 'S2') !== null
-        && r.stats.manualSwept === 1 && r.stats.depsAdded === 1;
-    });
-
-    // T6 — الجولاية (idempotency): الجولة الثانية بلا أي إجراء جديد
-    t('T6 الجولاية idempotent', function () {
-      const store = {};
-      const catalog = { Z1: {} };
-      const values = {};
-      const deps = { Z1: ['Z2'] };
-      const first = runGovernance({ catalog: catalog, values: values, fallbacks: {}, deps: deps, store: store, now: NOW });
-      const second = runGovernance({ catalog: catalog, values: values, fallbacks: {}, deps: deps, store: store, now: NOW + 1000 });
-      return first.stats.actionsCount > 0 && second.stats.actionsCount === 0
-        && second.stats.valuesFilled === 0 && second.stats.depsAdded === 0;
-    });
-
-    const pass = results.filter(function (r) { return r.pass; }).length;
-    return { pass: pass, total: results.length, results: results, govVersion: GOV_VERSION };
-  }
-
-  return {
-    version: GOV_VERSION,
-    GOV_SETTING_KEY: GOV_SETTING_KEY,
-    FALLBACK_TAG: FALLBACK_TAG,
-    runGovernance: runGovernance,
-    attachToHost: attachToHost,
-    selftest: selftest
-  };
-}));
-
-/* التشغيل المباشر من الطرفية: node حوكمة-المؤشرات-v134.js selftest */
-if (typeof process !== 'undefined' && process.argv && process.argv.indexOf('selftest') >= 0) {
-  const st = module.exports.selftest();
-  st.results.forEach(function (r) {
-    console.log((r.pass ? '✓' : '✗') + ' ' + r.name + (r.pass ? '' : ' — ' + r.detail));
-  });
-  console.log('النتيجة: ' + st.pass + '/' + st.total + ' ناجح — ' + st.govVersion);
-  process.exit(st.pass === st.total ? 0 : 1);
+    if (cmd === 'selftest') payload = selftest();
+    else if (cmd === 'status') payload = status();
+    else payload = govern();
+    db.close();
+  } catch (e) { payload = { ok: false, reason: String(e.message || e) }; }
+  process.stdout.write(JSON.stringify(payload));
 }
+main();

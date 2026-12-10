@@ -1,0 +1,339 @@
+{
+ "generator": "export-kit v134.0",
+ "repo": "mohammedqurany0-cloud/elevators-system",
+ "branch": "main",
+ "version": "134.0",
+ "note": "v134: الأعمدة الأصلية للتعاقدات — ثلاثة أعمدة جديدة على جدول Customer (siteMonthlyValue/siteBillingType/siteNotes) تكتب مباشرة من سجلات C0 عند الاستيراد (167/167) مع ترحيل آمن يفكك «قيمة التعاقد: … (…)» من الملاحظات للعملاء القائمين بلا فقد حرف واحد (الملاحظات لا تُمسّ)؛ معاينة الفروقات قبل التطبيق — mode:'preview' في ioImport يحسب الجديد/المحدَّث/بدون تغيير بتفاصيل «قبل ← بعد» لكل حقل بنفس محول القيم فالمعاينة تطابق التطبيق حرفيًا، وتُعرض في جسر الويب والصفحة المستقلة بتطبيق مرحلتين؛ النسخ الاحتياطي الآلي — لقطة كاملة للجدول الهدف إلى exports/backups/<table>-<ts>.json قبل أي كتابة (آخر 10 لكل جدول) مع backupList وbackupRestore بتأكيد RESTORE صريح داخل معاملة واحدة ولا حذف أبدًا؛ محرك البدلات والحوافز والخصومات الموسع — 4 طرق حساب جديدة (الإجمالي 33) منها PCT_OF_KIND نسبة من نوع آخر محسوب فعليًا بالمرحلة الثانية وOCCASION_MONTH حافز مناسبة شهرية، مع 30 قالبًا جاهزًا معطلًا PD-DEF-* لا تغيّر أي راتب قائم إلا بتفعيل المدير؛ المؤشرات — وحدة فوقية جديدة حوكمة-المؤشرات-v134.js بلا أي تعديل على indicators-auto.js (يبقى v133 كما هو): لا مؤشر يدوي فقط أبدًا (مسح مفاتيح الإيقاف المطلقة) وقيمة مضمونة لكل مؤشر بالمستوى الثالث FALLBACK-NEUTRAL والتبعيات الناقصة تُضاف آليًا كمؤشرات مكملة مشتقة مع selftest مضمن T1–T6؛ كشف الصرف لكل موظف أمام كل يوم وفق طرق المحرك مع اختيار ما يُطبع كما هو في v131؛ الاختبار الحي 30/30 على الكود المشحون نفسه (db-write كعملية فرعية فعلية + استخراج الدوال من gateway حرفيًا + selftest الحوكمة على قاعدة فعلية)؛ الفحص النحوي node --check ناجح للملفات الستة؛ الأساس v133 كاملًا — gateway.js وenhance.js وdb-write.js تسليم الحزمة كما هو مقرر منذ v131 وبصماتها الجديدة موثقة هنا وتتحقق من داخل الحزمة؛ وثائق v134 الأربع في الريمو؛ البصمات هي الحقيقة المطلقة (manifest.json ذاته خارج القائمة لأنه لا يمكن بصمه ذاتيًا)",
+ "files": [
+  {
+   "path": ".gitignore",
+   "bytes": 681,
+   "blobSha1": "76ce67cd512622646753dd6ba3191a6a815ca483",
+   "delivery": "repo"
+  },
+  {
+   "path": "PATCH-NOTES-v130.md",
+   "bytes": 5324,
+   "blobSha1": "0636df105e41aaccaabf9e047f3397f80118ff30",
+   "delivery": "repo"
+  },
+  {
+   "path": "reassemble.mjs",
+   "bytes": 3343,
+   "blobSha1": "b26a6bff9b3949061295fbf88394db8ffc7d48ee",
+   "delivery": "repo"
+  },
+  {
+   "path": "ai-insights.js",
+   "bytes": 26555,
+   "blobSha1": "ebc8f329358556047640f6c3e56d73654cf8fc53",
+   "delivery": "repo"
+  },
+  {
+   "path": "neuro-core.js",
+   "bytes": 13406,
+   "blobSha1": "ebbec38e0bf2ba22356d0b434bf209cfcec85f1a",
+   "delivery": "repo"
+  },
+  {
+   "path": "kb-corpus.json",
+   "bytes": 11511,
+   "blobSha1": "8ea763b24be772f869aa317fce12a94b1cd8babb",
+   "delivery": "repo"
+  },
+  {
+   "path": "tech-data.js",
+   "bytes": 3484,
+   "blobSha1": "eaee891e993e01ab27945b55c968b91619b610b5",
+   "delivery": "repo"
+  },
+  {
+   "path": "auto-shield.js",
+   "bytes": 3455,
+   "blobSha1": "9214c92ab504b45428f18bccae5a589ddebd4074",
+   "delivery": "repo"
+  },
+  {
+   "path": "db-backup.js",
+   "bytes": 2405,
+   "blobSha1": "a2501ad2b44e22b5d33173cd3b6f8cbb1f5ac3b9",
+   "delivery": "repo"
+  },
+  {
+   "path": "db-check.js",
+   "bytes": 1193,
+   "blobSha1": "a195e1a7c07425d8c112fb461e7b0019546d891d",
+   "delivery": "repo"
+  },
+  {
+   "path": "digitize.js",
+   "bytes": 2703,
+   "blobSha1": "ac7030cfc610f20b860dd4b53a55d03c9d23ac13",
+   "delivery": "repo"
+  },
+  {
+   "path": "dr-test.js",
+   "bytes": 3480,
+   "blobSha1": "c984ace67d572ef54045f8ecdc1ad4cc02f4e426",
+   "delivery": "repo"
+  },
+  {
+   "path": "export-data.js",
+   "bytes": 2529,
+   "blobSha1": "9d0c06e3132b9e1b306a7ce63d4ca215092a6786",
+   "delivery": "repo"
+  },
+  {
+   "path": "io-export.js",
+   "bytes": 2451,
+   "blobSha1": "fb83fd32c082e2f4f4850368da1c3cab3b8ed36b",
+   "delivery": "repo"
+  },
+  {
+   "path": "app/package.json",
+   "bytes": 3466,
+   "blobSha1": "17bb88c4c0494a2516dbd521a014c496a4bfd11b",
+   "delivery": "repo"
+  },
+  {
+   "path": "app/server.js",
+   "bytes": 3247,
+   "blobSha1": "f19138ed4e2f59a08aa0fc88d4f65b4ce09fa538",
+   "delivery": "repo"
+  },
+  {
+   "path": "app/public/logo.svg",
+   "bytes": 1065,
+   "blobSha1": "d93ac8f66e41897acac0185396d5b91c32856c9a",
+   "delivery": "repo"
+  },
+  {
+   "path": "app/public/robots.txt",
+   "bytes": 160,
+   "blobSha1": "6018e701fc7dd0317cda9eceea390524322e8a05",
+   "delivery": "repo"
+  },
+  {
+   "path": "docs/importer.html",
+   "bytes": 17793,
+   "blobSha1": "556b13333f9785a3894e26c1a5337b0ca3ff84eb",
+   "delivery": "repo"
+  },
+  {
+   "path": "docs/دليل-التصميم-الموحد-v116.md",
+   "bytes": 4845,
+   "blobSha1": "4f7f1b1818a88086be839a7c9d5bec28a3643272",
+   "delivery": "repo"
+  },
+  {
+   "path": "docs/مجلس-الخبراء-الاعتماد-الدائم.md",
+   "bytes": 25225,
+   "blobSha1": "9e1c48dd4df835a940a43a07b5d490f1540d10d6",
+   "delivery": "repo"
+  },
+  {
+   "path": "doctor-windows.bat",
+   "bytes": 6203,
+   "blobSha1": "541fb04999fe5f7845f4e9ec0e06446432d3e468",
+   "delivery": "repo"
+  },
+  {
+   "path": "installer-windows.bat",
+   "bytes": 7597,
+   "blobSha1": "e1464eea4195b53bb7b40d19310fe1d39fd54422",
+   "delivery": "repo"
+  },
+  {
+   "path": "install-shortcuts.ps1",
+   "bytes": 2403,
+   "blobSha1": "c911001f04f771d8a71a99ac0957793a2e9987ee",
+   "delivery": "repo"
+  },
+  {
+   "path": "restart-windows.bat",
+   "bytes": 3394,
+   "blobSha1": "c71c3ffefae0a05c827402634d7dbf96ba6d2ca3",
+   "delivery": "repo"
+  },
+  {
+   "path": "run-server-hidden.vbs",
+   "bytes": 2633,
+   "blobSha1": "93a1a6561acdcef5d6cbb883b1e444efa22ecf6b",
+   "delivery": "repo"
+  },
+  {
+   "path": "run-server.bat",
+   "bytes": 1293,
+   "blobSha1": "4e7f1a8025a4197e0cdb8b6060087f1e3c412c45",
+   "delivery": "repo"
+  },
+  {
+   "path": "start-windows.bat",
+   "bytes": 5687,
+   "blobSha1": "6c8506c67d6a7be6dd65c00b9ac8939ade5f6021",
+   "delivery": "repo"
+  },
+  {
+   "path": "start-silent.vbs",
+   "bytes": 2628,
+   "blobSha1": "a41350b2eea4d90abaf91f1a678682469371048a",
+   "delivery": "repo"
+  },
+  {
+   "path": "start-mac-linux.sh",
+   "bytes": 1053,
+   "blobSha1": "a3008c72dcdb2c6ab6324d0ce5ae7dafc124e411",
+   "delivery": "repo"
+  },
+  {
+   "path": "stop-windows.bat",
+   "bytes": 1235,
+   "blobSha1": "a7c6007f39c41ce56ea48b153c28c988bb3a2687",
+   "delivery": "repo"
+  },
+  {
+   "path": "uninstall-windows.bat",
+   "bytes": 2028,
+   "blobSha1": "6619dbb13760a3b5ac3900a45cb8654c192f270f",
+   "delivery": "repo"
+  },
+  {
+   "path": "indicators-auto.js",
+   "bytes": 75493,
+   "blobSha1": "ad7944fcb0fc14a4baa3d65b6047382a7b431768",
+   "delivery": "repo"
+  },
+  {
+   "path": "enhance.css",
+   "bytes": 26239,
+   "blobSha1": "7a0a1d0c6090409925c318972320cd55203a0517",
+   "delivery": "zip"
+  },
+  {
+   "path": "PATCH-NOTES-v131.md",
+   "bytes": 11021,
+   "blobSha1": "6fc31c58128b2a6df652e4648db536b7aa1b34cb",
+   "delivery": "repo"
+  },
+  {
+   "path": "التقرير-النهائي-للتحقق-v131.md",
+   "bytes": 14916,
+   "blobSha1": "368e9b45bf29c0be4bb600449b19f733eede9f15",
+   "delivery": "repo"
+  },
+  {
+   "path": "PATCH-NOTES-v133.md",
+   "bytes": 7412,
+   "blobSha1": "c1deedb0034efac337511d1006f6a0c247ffebfa",
+   "delivery": "repo"
+  },
+  {
+   "path": "الفحص-الشامل-v133.md",
+   "bytes": 6780,
+   "blobSha1": "a73d36352a388c83bfc358bbff71b8f1e2ef29ab",
+   "delivery": "repo"
+  },
+  {
+   "path": "مراجعة-مجلس-الأمناء-v133.md",
+   "bytes": 5026,
+   "blobSha1": "6d4d99d8405443ae2ac1e21159cb0629a4c8601a",
+   "delivery": "repo"
+  },
+  {
+   "path": "خطة-التطوير-الجديدة-v133.md",
+   "bytes": 5121,
+   "blobSha1": "b61c668d53c0b8b9832ba386d1dfbb9f3dc492ed",
+   "delivery": "repo"
+  },
+  {
+   "path": "المزامنة-مع-الموقعين.html",
+   "bytes": 20446,
+   "blobSha1": "5bd5ab650984c3639ba7f989ec8491ab0b7238f3",
+   "delivery": "repo"
+  },
+  {
+   "path": "PATCH-NOTES-v134.md",
+   "bytes": 13137,
+   "blobSha1": "5d9b1a6d34cb4296c8a89e430ffe6d897e275b8c",
+   "delivery": "repo"
+  },
+  {
+   "path": "GITHUB-EXPORT.md",
+   "bytes": 9242,
+   "blobSha1": "6cf44e41b76dfdeeb89778fdf182f23a188873ca",
+   "delivery": "repo"
+  },
+  {
+   "path": "README.md",
+   "bytes": 28414,
+   "blobSha1": "3c25d0d2d0a9df8fe2c813a4e9a109216eeb9494",
+   "delivery": "repo"
+  },
+  {
+   "path": "gateway.js",
+   "bytes": 339305,
+   "blobSha1": "58ce0a70164ddcef36d0f71ffc1ba0d1360d39e6",
+   "delivery": "zip"
+  },
+  {
+   "path": "enhance.js",
+   "bytes": 321769,
+   "blobSha1": "6647a4ad44c30f36e1d1263bf43dcd3e7092f63b",
+   "delivery": "zip"
+  },
+  {
+   "path": "db-write.js",
+   "bytes": 134919,
+   "blobSha1": "26afe1e3de59edfdd46041b0c91eae2e7997af1a",
+   "delivery": "zip"
+  },
+  {
+   "path": "site/estimates.html",
+   "bytes": 66900,
+   "blobSha1": "ec0af38a310671fc033cb3a2b8b34f2ee23bfa6c",
+   "delivery": "zip"
+  },
+  {
+   "path": "site/report/index.html",
+   "bytes": 120975,
+   "blobSha1": "4ff0774c98d7ca2c26c11efcaf5be6aeff41cafb",
+   "delivery": "zip"
+  },
+  {
+   "path": "site/customers.json",
+   "bytes": 21303,
+   "blobSha1": "348e292a937925694376e87b90c32bb2684f5d7b",
+   "delivery": "zip"
+  },
+  {
+   "path": "site/prices.json",
+   "bytes": 10470,
+   "blobSha1": "b6f90e4cd88ceadf1b13c920f809fbb3a1661e4c",
+   "delivery": "zip"
+  },
+  {
+   "path": "الفحص-الشامل-v134.md",
+   "bytes": 4409,
+   "blobSha1": "100bb2e0ab0fb978e513aa012af34e553f01d2b6",
+   "delivery": "repo"
+  },
+  {
+   "path": "مراجعة-مجلس-الأمناء-v134.md",
+   "bytes": 4117,
+   "blobSha1": "6a38cc0e0400145df1f4778fcd35561b6b0de61a",
+   "delivery": "repo"
+  },
+  {
+   "path": "التقرير-النهائي-للتحقق-v134.md",
+   "bytes": 5227,
+   "blobSha1": "af3ecd97d7d012b9fbf80bac8c91e52d366a2f5a",
+   "delivery": "repo"
+  },
+  {
+   "path": "حوكمة-المؤشرات-v134.js",
+   "bytes": 14345,
+   "blobSha1": "b0f49d733b15d4127366b8a90c7468b2c4d83875",
+   "delivery": "repo"
+  }
+ ]
+}
