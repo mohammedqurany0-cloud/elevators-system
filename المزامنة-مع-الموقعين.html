@@ -219,21 +219,46 @@ function dl(){
   setTimeout(function(){URL.revokeObjectURL(a.href)},2000);
 }
 
-function applyDirect(){
+function applyDirect(stage){
   var out=$('apply-out');
   if(!sameOriginApp()){
     out.innerHTML='<p class="bad">التطبيق المباشر يعمل فقط من داخل النظام الجاري (نفس المنفذ وبجلسة مدير). نزّل النسخة الموحدة أو استخدم زر «استيراد شامل ذكي من الموقعين» داخل النظام.</p>';return;
   }
-  out.innerHTML='<p class="mut">جارٍ التطبيق المباشر (عملاء أحياء + أسعار)…</p>';
-  function post(kind,label){
-    return fetch('/api2/io/preset',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind:kind,mode:'apply'})})
+  var post=function(mode,kind,label){
+    return fetch('/api2/io/preset',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind:kind,mode:mode})})
       .then(function(r){return r.json()}).then(function(d){return{label:label,d:d}});
+  };
+  if(stage!=='do'){ /* v134: المرحلة الأولى — معاينة الفروقات قبل أي كتابة إطلاقًا */
+    out.innerHTML='<p class="mut">جارٍ حساب الفروقات (معاينة بلا أي كتابة)…</p>';
+    Promise.allSettled([post('preview','hanyhassan-report-page','العملاء الأحياء (C0 + customers.json)'),post('preview','hanyhassan-prices','الأسعار (prices.json)')])
+      .then(function(rs){
+        var rows=rs.map(function(x){return x.value||{label:'—',d:{ok:false,reason:String(x.reason)}}});
+        var h='<p class="mut"><b>معاينة الفروقات (v134)</b> — ما سيحدث فعليًا عند التطبيق، محسوب بنفس كود التنفيذ وبلا أي كتابة:</p><div class="tbl-wrap"><table><tr><th>القسم</th><th>جديد</th><th>محدَّث</th><th>بدون تغيير</th><th>مرفوض</th></tr>';
+        rows.forEach(function(x){var d=x.d||{};if(d.ok&&d.diff&&!d.diff.error){h+='<tr><td>'+esc(x.label)+'</td><td>'+d.diff.newCount+'</td><td>'+d.diff.updatedCount+'</td><td>'+d.diff.unchangedCount+'</td><td>'+(d.diff.skipped||0)+'</td></tr>'}else{h+='<tr><td>'+esc(x.label)+'</td><td colspan="4" class="bad">'+esc((d.diff&&d.diff.error)||d.reason||'فشل')+'</td></tr>'}});
+        h+='</table></div>';
+        rows.forEach(function(x){
+          var d=x.d||{};
+          if(d.ok&&d.diff&&!d.diff.error&&Array.isArray(d.diff.changes)&&d.diff.changes.length){
+            h+='<p class="mut"><b>'+esc(x.label)+':</b> أول '+Math.min(25,d.diff.changes.length)+' صفًا من '+d.diff.changes.length+' — التطبيق يشمل الكل</p><div class="tbl-wrap"><table><tr><th>#</th><th>الحالة</th><th>الكود</th><th>الاسم</th><th>التغييرات (قبل ← بعد)</th></tr>';
+            d.diff.changes.slice(0,25).forEach(function(c){
+              var det=c.action==='new'?([c.address?'عنوان: '+esc(String(c.address).slice(0,40)):'',(c.siteMonthlyValue!=null)?'قيمة التعاقد: '+c.siteMonthlyValue+(c.siteBillingType?' ('+esc(c.siteBillingType)+')':''):'',c.siteNotes?'ملاحظات الموقع: '+esc(String(c.siteNotes).slice(0,50)):''].filter(Boolean).join(' — ')||'بلا تفاصيل'):(c.changes||[]).map(function(f){return esc(f.col)+': '+esc(String(f.from).slice(0,40))+' ← '+esc(String(f.to).slice(0,40))}).join(' | ');
+              h+='<tr><td>#'+c.row+'</td><td>'+(c.action==='new'?'<span class="ok">جديد</span>':'<b>تحديث</b>')+'</td><td>'+esc(c.key||'')+'</td><td>'+esc(c.name||'')+'</td><td>'+det+'</td></tr>';
+            });
+            h+='</table></div>';
+          }
+        });
+        h+='<p><button id="b-apply-do" class="big">✅ تأكيد التطبيق الفعلي الآن (بعد مراجعة الفروقات أعلاه)</button> <span class="mut">لا حذف تلقائي أبدًا — التطبيق يضيف ويحدّث فقط، وتؤخذ نسخة احتياطية آلية قبل الكتابة (v134).</span></p>';
+        out.innerHTML=h;
+        var bd=$('b-apply-do');if(bd)bd.onclick=function(){applyDirect('do')};
+      }).catch(function(e){out.innerHTML='<p class="bad">فشل المعاينة: '+esc(String(e.message||e))+'</p>'});
+    return;
   }
-  Promise.allSettled([post('hanyhassan-report-page','العملاء الأحياء (C0 + customers.json)'),post('hanyhassan-prices','الأسعار (prices.json)')])
+  out.innerHTML='<p class="mut">جارٍ التطبيق المباشر (عملاء أحياء + أسعار)…</p>';
+  Promise.allSettled([post('apply','hanyhassan-report-page','العملاء الأحياء (C0 + customers.json)'),post('apply','hanyhassan-prices','الأسعار (prices.json)')])
     .then(function(rs){
       var rows=rs.map(function(x){return x.value||{label:'—',d:{ok:false,reason:String(x.reason)}}});
       var h='<div class="tbl-wrap"><table><tr><th>القسم</th><th>الحالة</th><th>جديد</th><th>محدَّث</th><th>تخطٍ</th><th>المصدر/السبب</th></tr>';
-      rows.forEach(function(x){var d=x.d||{};h+='<tr><td>'+esc(x.label)+'</td><td>'+(d.ok?'<span class="ok">تم</span>':'<span class="bad">فشل</span>')+'</td><td>'+(d.created!=null?d.created:'—')+'</td><td>'+(d.updated!=null?d.updated:'—')+'</td><td>'+(d.skipped!=null?d.skipped:'—')+'</td><td>'+esc(d.source||d.reason||'')+'</td></tr>'});
+      rows.forEach(function(x){var d=x.d||{};h+='<tr><td>'+esc(x.label)+'</td><td>'+(d.ok?'<span class="ok">تم</span>':'<span class="bad">فشل</span>')+'</td><td>'+(d.created!=null?d.created:'—')+'</td><td>'+(d.updated!=null?d.updated:'—')+'</td><td>'+(d.skipped!=null?d.skipped:'—')+'</td><td>'+esc(d.source||d.reason||'')+(d.backup&&d.backup.ok?' — 🛡 نسخة احتياطية آلية: '+esc(String(d.backup.file).split(/[\\/]/).pop()):'')+'</td></tr>'});
       out.innerHTML=h+'</table></div><p class="mut">لا حذف تلقائي — العملاء المحليون خارج المصادر لم يُمسّوا.</p>';
     });
 }
