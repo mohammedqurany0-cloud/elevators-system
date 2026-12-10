@@ -1,9 +1,9 @@
 {
- "generator": "export-kit v130.0",
+ "generator": "export-kit v131.0",
  "repo": "mohammedqurany0-cloud/elevators-system",
  "branch": "main",
- "version": "130.0",
- "note": "v130: الأتمتة الكاملة للمؤشرات — indicators-auto.js يُبنى من 6 أجزاء مُثبتة (node reassemble.mjs --build)؛ الملفات الموسومة zip تُسلّم عبر elevators-system-v130.zip؛ البصمات هي الحقيقة المطلقة (manifest.json ذاته خارج القائمة لأنه لا يمكن بصمه ذاتيًا)",
+ "version": "131.0",
+ "note": "v131: لا مؤشر يدوي فقط أبدًا (أتمتة إجبارية + سلسلة احتياط مضمونة + ترتيب تبعيات) + 17 طريقة حساب جديدة للبدلات/الحوافز/الخصومات (29 طريقة) + كشف صرف شامل ببدلات وخصومات أمام كل يوم وفلترة أنواع الطباعة — indicators-auto.js يُسلَّم كاملًا في الريمو موثقًا بالبصمة (75,493 بايت) بلا حاجة لأجزاء بعد الآن؛ الملفات الموسومة zip تُسلّم عبر elevators-system-v131.zip؛ البصمات هي الحقيقة المطلقة (manifest.json ذاته خارج القائمة لأنه لا يمكن بصمه ذاتيًا)",
  "files": [
   {
    "path": ".gitignore",
@@ -13,8 +13,8 @@
   },
   {
    "path": "GITHUB-EXPORT.md",
-   "bytes": 4016,
-   "blobSha1": "c61648d42a50bc929438da0bc5cb6aac3228f5f7",
+   "bytes": 3053,
+   "blobSha1": "e97722ee67fde6a943f8d1be351185fef8316712",
    "delivery": "repo"
   },
   {
@@ -25,14 +25,14 @@
   },
   {
    "path": "README.md",
-   "bytes": 23477,
-   "blobSha1": "cb59a3f798881e4a922e4859ca88da248ca7382e",
+   "bytes": 27194,
+   "blobSha1": "0de81af031f8a23c02fbf7c9f01e3d4049e25b6c",
    "delivery": "zip"
   },
   {
    "path": "reassemble.mjs",
-   "bytes": 3339,
-   "blobSha1": "51fc71789927579e2020313adb5475a1d4e0618d",
+   "bytes": 3350,
+   "blobSha1": "48f1a7b764750183d8efdcb5da79f3e51f45eac5",
    "delivery": "repo"
   },
   {
@@ -211,20 +211,20 @@
   },
   {
    "path": "indicators-auto.js",
-   "bytes": 69546,
-   "blobSha1": "e1963fc3f3cadf72f8e3cc422be6344674ee8b08",
-   "delivery": "parts"
+   "bytes": 75493,
+   "blobSha1": "ad7944fcb0fc14a4baa3d65b6047382a7b431768",
+   "delivery": "repo"
   },
   {
    "path": "gateway.js",
-   "bytes": 320690,
-   "blobSha1": "aa1f72a8e61182fc1d5e07e08e720f58a3a4faee",
+   "bytes": 330724,
+   "blobSha1": "b02f2f19098025b5f56993a4fbab781bdb2184f3",
    "delivery": "zip"
   },
   {
    "path": "enhance.js",
-   "bytes": 314463,
-   "blobSha1": "56d214df5c9bc4a5e58e02a16c3caeafe53d2528",
+   "bytes": 317962,
+   "blobSha1": "ecde2abfb848aca7c836e3aa1d6c202de6b6b74e",
    "delivery": "zip"
   },
   {
@@ -235,8 +235,8 @@
   },
   {
    "path": "db-write.js",
-   "bytes": 102892,
-   "blobSha1": "bf2e2b0fe1abda09e1cad05ecb77f394e4bc59a5",
+   "bytes": 111636,
+   "blobSha1": "f63bad75be34e4fadc2795d04a662c7fd63d5bb7",
    "delivery": "zip"
   },
   {
@@ -250,43 +250,12 @@
    "bytes": 116507,
    "blobSha1": "8f939bc62dfb1dc9f9cf8f060cdb4c9e576943dd",
    "delivery": "zip"
+  },
+  {
+   "path": "PATCH-NOTES-v131.md",
+   "bytes": 11021,
+   "blobSha1": "6fc31c58128b2a6df652e4648db536b7aa1b34cb",
+   "delivery": "repo"
   }
- ],
- "partsKit": {
-  "indicators-auto.js": {
-   "targetSha1": "e1963fc3f3cadf72f8e3cc422be6344674ee8b08",
-   "parts": [
-    {
-     "part": "export-kit/parts/indicators-auto.js.part01",
-     "bytes": 22159,
-     "blobSha1": "294f18eb9b489e9987ae50f2d26c307b54259930"
-    },
-    {
-     "part": "export-kit/parts/indicators-auto.js.part02",
-     "bytes": 9995,
-     "blobSha1": "d45c7ff3cdf3f176e2c3413a95fd69d4994dc285"
-    },
-    {
-     "part": "export-kit/parts/indicators-auto.js.part03",
-     "bytes": 9046,
-     "blobSha1": "800b923bac968025e7f50fe5a66994d95d0f1b80"
-    },
-    {
-     "part": "export-kit/parts/indicators-auto.js.part04",
-     "bytes": 11435,
-     "blobSha1": "73be7c63019bf6e94ca0242aaafe81dd590d8055"
-    },
-    {
-     "part": "export-kit/parts/indicators-auto.js.part05",
-     "bytes": 9090,
-     "blobSha1": "b5f74f356f4563c4bc3415c273387dcf3650ae66"
-    },
-    {
-     "part": "export-kit/parts/indicators-auto.js.part06",
-     "bytes": 7821,
-     "blobSha1": "656764863e6b18018912e8c612e087fdcd5e3ece"
-    }
-   ]
-  }
- }
+ ]
 }
