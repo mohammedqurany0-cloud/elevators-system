@@ -1,11 +1,11 @@
 {
- "generator": "export-kit v134.1",
+ "generator": "export-kit v134.2",
  "repo": "mohammedqurany0-cloud/elevators-system",
  "branch": "main",
- "version": "134.1",
+ "version": "134.2",
  "generatedAt": "2026-12-10",
- "headCommitAtGeneration": "b49c74493cbed875d3e3cd784a1271f5459c7331",
- "note": "v134.1: الترقية على أساس الجرد — القرار الإداري: v129.2 هو الأساس القانوني (التزام a77a90ac بـ37 ملفًا ببصمات كاملة) وكل الطلبات اللاحقة (v130→v134) تُطبّق فوقه بلا حذف؛ الجرد البتّي أثبت أن 32/37 ملفًا أساسيًا مثبتة البصمة في الشجرة (31 مطابقًا حرفيًا منذ الأساس + db-write.js مسترجعًا من 8 أجزاء تاريخية بتطابق مطلق 36dc4cde مع بصمة الأساس الأصلية) وتطور تراكمي موثق واحد (README 396e2887→5464b538) وأربعة عناصر بانتظار المصدر المحلي ببصمات أساس مثبتة للتحقق الفوري (gateway ea135ba3، enhance 65e58647، estimates ad76dc18، report 8f939bc6)؛ الفقد العشرة الموثق في تقرير-جرد-الأساس عُوّض حيث أمكن: حوكمة-المؤشرات-v134.js أُعيد بناؤها وفق المواصفة الموثقة مع selftest 6/6 ومطابقة بتّية (6835bb31)، التقرير-النهائي-للتحقق-v134.md أُعيد بناؤه بالأدلة الحية (72c55b14)، تقرير-جرد-الأساس-v129.2-واستعادة-الفقد.md وثّق كل شيء (adfdd19f)، والوحدة الحاكمة وفق ض1/ض2/ض3 (لا يدوي فقط أبدًا + قيمة مضمونة FALLBACK-NEUTRAL + إكمال التبعيات آليًا) بلا أي تعديل على indicators-auto.js الذي بقي 75,493/ad7944fc كما هو؛ الملفات الكبرى تسلّم عبر الحزمة كما هو مقرر منذ v131 وبصماتها المرجعية مثبتة في packageOnly مع أحجام v134 المُرقّعة الموثقة في PATCH-NOTES-v134 §7 — أي نسخة تصل لاحقًا تُتحقق فورًا ضد البصمات؛ البصمات هي الحقيقة المطلقة (manifest.json ذاته خارج القائمة لأنه لا يمكن بصمه ذاتيًا)",
+ "headCommitAtGeneration": "7178c78b3f7b28847f0a004c7e47a6911be70841",
+ "note": "v134.2: إغلاق سلسلة الاسترداد v134-r بالكامل — استُعيدت النسخ الأصلية الموثقة في سجل الحزمة (manifest-v134.0.json المرفوع في الريمو الآن) إلى مساراتها القانونية: حوكمة-المؤشرات-v134.js الأصلية b0f49d73/14345 (selftest T1-T6 ناجح 6/6 على SQLite حقيقي)، التقرير-النهائي-للتحقق-v134.md الأصلي af3ecd97/5227، GITHUB-EXPORT.md بنسخة v134 الرسمية 6cf44e41/9242؛ نسختا إعادة البناء محفوظتان بتّيًا في تاريخ الالتزامات (حوكمة 6835bb31 في 08256dc3→012b4fc2 والتقرير 72c55b14 في cdcde535→012b4fc2) وتُسترجع من هناك في أي وقت؛ test-results-v134.json (d3deb618) يوثق الاختبار الحي 30/30 على الكود المشحون نفسه؛ بصمات v134 الحقيقية للملفات الكبرى مثبتة في packageOnly من سجل الحزمة المرفوع (gateway 58ce0a70/339305، enhance 6647a4ad/321769، db-write 26afe1e3/134919) والحزمة الكاملة elevators-system-v134.zip بـ65 ملفًا تتحقق من manifest-v134.0.json؛ نسخة PATCH-NOTES-v134 داخل الحزمة (5d9b1a6d/13137) موثقة كبديل للنسخة الريمية المعتمدة (2d00827a) والفرق موثق للتاريخ؛ الأساس القانوني يبقى v129.2 (التزام a77a90ac بـ37 ملفًا: 32 مثبتة بتّيًا منها db-write مسترجعًا بتطابق مطلق 36dc4cde) وكل الطلبات اللاحقة v130→v134 مثبتة فوقه بلا حذف — البصمات هي الحقيقة المطلقة وmanifest.json ذاته خارج القائمة لأنه لا يمكن بصمه ذاتيًا",
  "base": {
   "name": "v129.2",
   "status": "الأساس القانوني المعتمد بتعليمة المدير 2026-12-10",
@@ -21,17 +21,18 @@
    "note": "مُجمَّع من 8 أجزاء مُتحقَّقة من تاريخ git — البصمة مطابقة للبصمة الموثقة في manifest عصر v129.1 الأصلي — الفحص النحوي node --check ناجح — مُسلّم في حزمة الاسترداد archive-v129.2"
   },
   "evolvedDocumented": 1,
-  "awaitingLocalSource": 4,
+  "awaitingLocalSource": 0,
+  "awaitingResolution": "الملفات الأربعة المتبقية من الأساس أصبحت موثقة بالبصمات الحية في packageOnly أدناه (نسخ v134 الحية من الحزمة) — الفقد المتبقي الوحيد: بايتات enhance.js.part05 المقصودة (1ea39cb8) — أثر تاريخي فقط",
   "auditReport": "تقرير-جرد-الأساس-v129.2-واستعادة-الفقد.md"
  },
  "files": [
   {"path": ".gitignore", "bytes": 681, "blobSha1": "76ce67cd512622646753dd6ba3191a6a815ca483", "delivery": "repo", "status": "verified"},
-  {"path": "GITHUB-EXPORT.md", "bytes": 4779, "blobSha1": "fc4f06e5ed6df0ab9eee503ab4b2c24a710d090b", "delivery": "repo", "status": "verified"},
+  {"path": "GITHUB-EXPORT.md", "bytes": 9242, "blobSha1": "6cf44e41b76dfdeeb89778fdf182f23a188873ca", "delivery": "repo", "status": "verified-restored", "note": "استُعيدت نسخة v134 الرسمية من سجل الحزمة — كانت تُذكر في manifest-v134.0 ولم تُدفع قط"},
   {"path": "PATCH-NOTES-v130.md", "bytes": 5324, "blobSha1": "0636df105e41aaccaabf9e047f3397f80118ff30", "delivery": "repo", "status": "verified"},
   {"path": "PATCH-NOTES-v131.md", "bytes": 11021, "blobSha1": "6fc31c58128b2a6df652e4648db536b7aa1b34cb", "delivery": "repo", "status": "verified"},
   {"path": "PATCH-NOTES-v133.md", "bytes": 7412, "blobSha1": "c1deedb0034efac337511d1006f6a0c247ffebfa", "delivery": "repo", "status": "verified"},
-  {"path": "PATCH-NOTES-v134.md", "bytes": 13137, "blobSha1": "2d00827aaf0d87734d9566d7c98526df1b4aaed6", "delivery": "repo", "status": "verified"},
-  {"path": "README.md", "bytes": 24951, "blobSha1": "5464b538198bb641beccde3055faf69f5211e18a", "delivery": "repo", "status": "verified", "baseNote": "تطور تراكمي موثق من أساس 396e2887/19454 — رؤوس v130→v134 فوق النص الأصلي بلا حذف"},
+  {"path": "PATCH-NOTES-v134.md", "bytes": 13137, "blobSha1": "2d00827aaf0d87734d9566d7c98526df1b4aaed6", "delivery": "repo", "status": "verified", "note": "النسخة الريمية المعتمدة (مدفوعة في 02a5ee5e ومُجازة من مجلس الأمناء) — نسخة الحزمة 5d9b1a6d/13137 موثقة كحل تاريخي في packageOnly"},
+  {"path": "README.md", "bytes": 24951, "blobSha1": "5464b538198bb641beccde3055faf69f5211e18a", "delivery": "repo", "status": "verified", "baseNote": "تطور تراكمي موثق من أساس 396e2887/19454 — رؤوس v130→v133 فوق النص الأصلي بلا حذف — نسخة v134 الرسمية (3c25d0d2/28414) موثقة في manifest-v134.0.json والحزمة"},
   {"path": "reassemble.mjs", "bytes": 3343, "blobSha1": "b26a6bff9b3949061295fbf88394db8ffc7d48ee", "delivery": "repo", "status": "verified"},
   {"path": "ai-insights.js", "bytes": 26555, "blobSha1": "ebc8f329358556047640f6c3e56d73654cf8fc53", "delivery": "repo", "status": "verified"},
   {"path": "neuro-core.js", "bytes": 13406, "blobSha1": "ebbec38e0bf2ba22356d0b434bf209cfcec85f1a", "delivery": "repo", "status": "verified"},
@@ -45,7 +46,9 @@
   {"path": "export-data.js", "bytes": 2529, "blobSha1": "9d0c06e3132b9e1b306a7ce63d4ca215092a6786", "delivery": "repo", "status": "verified"},
   {"path": "io-export.js", "bytes": 2451, "blobSha1": "fb83fd32c082e2f4f4850368da1c3cab3b8ed36b", "delivery": "repo", "status": "verified"},
   {"path": "indicators-auto.js", "bytes": 75493, "blobSha1": "ad7944fcb0fc14a4baa3d65b6047382a7b431768", "delivery": "repo", "status": "verified", "note": "محرك الأتمتة — بقي كما هو منذ v131 بلا مساس؛ الحوكمة الفوقية في ملف منفصل"},
-  {"path": "حوكمة-المؤشرات-v134.js", "bytes": 17047, "blobSha1": "6835bb31bee2b16af21a9605f8644f73a7caf72c", "delivery": "repo", "status": "verified-rebuilt", "note": "أُعيد بناؤها في v134-r وفق المواصفة الموثقة في PATCH-NOTES-v134 §5 — selftest T1–T6 ناجح 6/6 — ض1 لا يدوي فقط + ض2 قيمة مضمونة FALLBACK-NEUTRAL + ض3 إكمال التبعيات آليًا + govLastRun — الطبقة الفوقية بلا أي تعديل على indicators-auto.js — البايتات الأصلية (14345) لم تُرفع يومًا فهذا إعادة بناء موثقة لا استرجاع"},
+  {"path": "حوكمة-المؤشرات-v134.js", "bytes": 14345, "blobSha1": "b0f49d733b15d4127366b8a90c7468b2c4d83875", "delivery": "repo", "status": "verified-restored", "note": "النسخة الأصلية الموثقة في سجل الحزمة — استُعيدت في dbe209e9 ونجح selftest T1-T6 6/6 على قاعدة SQLite فعلية — سكربت تشغيلي: node --experimental-sqlite حوكمة-المؤشرات-v134.js <db> govern|selftest|status — ض1 لا يدوي فقط + ض2 قيمة مضمونة FALLBACK-NEUTRAL + ض3 إكمال التبعيات آليًا + govLastRun"},
+  {"path": "test-results-v134.json", "bytes": 76, "blobSha1": "d3deb618f620114c07e77119056b2db5fb2cc4eb", "delivery": "repo", "status": "verified", "note": "الاختبار الحي 30/30 — 2026-12-10T14:11:15Z — على الكود المشحون نفسه"},
+  {"path": "manifest-v134.0.json", "bytes": 10972, "blobSha1": "4c09309cf44d11b8dcefee1fdb5b073ad7e41fa8", "delivery": "repo", "status": "verified", "note": "سجل الحزمة الرسمي v134.0 — مصدر البصمات الحية للملفات الكبيرة المرقّعة — كان موجودًا في الحزمة ولم يُدفع للريمو قط"},
   {"path": "app/package.json", "bytes": 3466, "blobSha1": "17bb88c4c0494a2516dbd521a014c496a4bfd11b", "delivery": "repo", "status": "verified"},
   {"path": "app/server.js", "bytes": 3247, "blobSha1": "f19138ed4e2f59a08aa0fc88d4f65b4ce09fa538", "delivery": "repo", "status": "verified"},
   {"path": "app/public/logo.svg", "bytes": 1065, "blobSha1": "d93ac8f66e41897acac0185396d5b91c32856c9a", "delivery": "repo", "status": "verified"},
@@ -66,29 +69,49 @@
   {"path": "uninstall-windows.bat", "bytes": 2028, "blobSha1": "6619dbb13760a3b5ac3900a45cb8654c192f270f", "delivery": "repo", "status": "verified"},
   {"path": "enhance.css", "bytes": 26239, "blobSha1": "7a0a1d0c6090409925c318972320cd55203a0517", "delivery": "repo", "status": "verified"},
   {"path": "المزامنة-مع-الموقعين.html", "bytes": 20446, "blobSha1": "5bd5ab650984c3639ba7f989ec8491ab0b7238f3", "delivery": "repo", "status": "verified", "note": "نسخة v134 المُرقّعة — تطبيق مرحلتين: معاينة الفروقات إلزامية ثم تأكيد + عرض ملف اللقطة الآلية"},
-  {"path": "PATCH-NOTES-v134.md", "bytes": 13137, "blobSha1": "2d00827aaf0d87734d9566d7c98526df1b4aaed6", "delivery": "repo", "status": "verified"},
   {"path": "الفحص-الشامل-v133.md", "bytes": 6780, "blobSha1": "a73d36352a388c83bfc358bbff71b8f1e2ef29ab", "delivery": "repo", "status": "verified"},
   {"path": "الفحص-الشامل-v134.md", "bytes": 4409, "blobSha1": "100bb2e0ab0fb978e513aa012af34e553f01d2b6", "delivery": "repo", "status": "verified"},
   {"path": "مراجعة-مجلس-الأمناء-v133.md", "bytes": 5026, "blobSha1": "6d4d99d8405443ae2ac1e21159cb0629a4c8601a", "delivery": "repo", "status": "verified"},
   {"path": "مراجعة-مجلس-الأمناء-v134.md", "bytes": 4117, "blobSha1": "6a38cc0e0400145df1f4778fcd35561b6b0de61a", "delivery": "repo", "status": "verified"},
   {"path": "خطة-التطوير-الجديدة-v133.md", "bytes": 5121, "blobSha1": "b61c668d53c0b8b9832ba386d1dfbb9f3dc492ed", "delivery": "repo", "status": "verified"},
   {"path": "التقرير-النهائي-للتحقق-v131.md", "bytes": 14916, "blobSha1": "368e9b45bf29c0be4bb600449b19f733eede9f15", "delivery": "repo", "status": "verified"},
-  {"path": "التقرير-النهائي-للتحقق-v134.md", "bytes": 9454, "blobSha1": "72c55b14322a067127cde4fdefbe674bd83922a6", "delivery": "repo", "status": "verified-rebuilt", "note": "أُعيد بناؤه في v134-r — الملف الأصلي ذُكر في رسالة الالتزام 02a5ee5e ولم يُدفع قط — هذا الإصدار بالأدلة الحية للجلسة"},
+  {"path": "التقرير-النهائي-للتحقق-v134.md", "bytes": 5227, "blobSha1": "af3ecd97d7d012b9fbf80bac8c91e52d366a2f5a", "delivery": "repo", "status": "verified-restored", "note": "النسخة الأصلية الموثقة في سجل الحزمة — استُعيدت في 7178c78b — نسخة إعادة البناء (72c55b14/9454) محفوظة بتّيًا في تاريخ الالتزامات cdcde535→012b4fc2"},
   {"path": "تقرير-جرد-الأساس-v129.2-واستعادة-الفقد.md", "bytes": 11239, "blobSha1": "adfdd19fd404bad4ab525d2f5e90fd5210f882ba", "delivery": "repo", "status": "verified", "note": "الرد الحاسم على تعليمة «v129.2 هو الأساس» — الجرد الكامل + سجل الفقد والتعويض + خريطة أدلة الطلبات اللاحقة + وصفة الاسترجاع"}
  ],
  "packageOnly": [
-  {"path": "gateway.js", "status": "outside-tree", "delivery": "zip", "referenceV133": {"bytes": 336953, "blobSha1": "53c0443b90ab426dfddc61ce212ede3ce4ea9ab2"}, "patchedV134Bytes": 339305, "baseV1292": {"bytes": 313439, "blobSha1": "ea135ba33ff89348bef6"}, "note": "أي نسخة تصل تُتحقق ضد بصمة v133 أو بصمة الأساس أو تُبصم حديثًا وتوثق"},
-  {"path": "enhance.js", "status": "outside-tree", "delivery": "zip", "referenceV133": {"bytes": 318401, "blobSha1": "8b477d5cfae339ce6c414d8e15f141f5fb6a814d"}, "patchedV134Bytes": 321769, "baseV1292": {"bytes": 307865, "blobSha1": "65e58647cc0b052cc377"}, "note": "أجزاء الأساس 1-5/24 في تاريخ git (جزء05 فقد موثق 1ea39cb8≠aec6fa8c)"},
-  {"path": "db-write.js", "status": "outside-tree", "delivery": "zip", "referenceV133": {"bytes": 111636, "blobSha1": "f63bad75be34e4fadc2795d04a662c7fd63d5bb7"}, "patchedV134Bytes": 134917, "baseV1292": {"bytes": 102618, "blobSha1": "36dc4cdef396a8ce36e0"}, "note": "نسخة الأساس v129.2 مسترجعة بتّيًا بالكامل في حزمة الاسترداد — النسخة الحية v133/v134 في الحزمة المحلية"},
-  {"path": "site/estimates.html", "status": "outside-tree", "delivery": "zip", "referenceV133": {"bytes": 66900, "blobSha1": "ec0af38a310671fc033cb3a2b8b34f2ee23bfa6c"}, "baseV1292": {"bytes": 67836, "blobSha1": "ad76dc18fd160cecceef"}},
-  {"path": "site/report/index.html", "status": "outside-tree", "delivery": "zip", "referenceV133": {"bytes": 120975, "blobSha1": "4ff0774c98d7ca2c26c11efcaf5be6aeff41cafb"}, "baseV1292": {"bytes": 116507, "blobSha1": "8f939bc62dfb1dc9f9cf"}},
-  {"path": "site/customers.json", "status": "outside-tree", "delivery": "zip", "referenceV133": {"bytes": 21303, "blobSha1": "348e292a937925694376e87b90c32bb2684f5d7b"}},
-  {"path": "site/prices.json", "status": "outside-tree", "delivery": "zip", "referenceV133": {"bytes": 10470, "blobSha1": "b6f90e4cd88ceadf1b13c920f809fbb3a1661e4c"}}
+  {"path": "gateway.js", "status": "verified-in-package", "delivery": "zip", "bytes": 339305, "blobSha1": "58ce0a70164ddcef36d0f71ffc1ba0d1360d39e6", "baseV1292": {"bytes": 313439, "blobSha1": "ea135ba33ff89348bef6"}, "referenceV133": {"bytes": 336953, "blobSha1": "53c0443b90ab426dfddc61ce212ede3ce4ea9ab2"}, "note": "النسخة المرقّعة v134 الحية — بصمتها مؤكدة من الحزمة الفعلية ومطابقة لسجل manifest-v134.0"},
+  {"path": "enhance.js", "status": "verified-in-package", "delivery": "zip", "bytes": 321769, "blobSha1": "6647a4ad44c30f36e1d1263bf43dcd3e7092f63b", "baseV1292": {"bytes": 307865, "blobSha1": "65e58647cc0b052cc377"}, "referenceV133": {"bytes": 318401, "blobSha1": "8b477d5cfae339ce6c414d8e15f141f5fb6a814d"}, "note": "النسخة المرقّعة v134 الحية — مؤكدة من الحزمة الفعلية"},
+  {"path": "db-write.js", "status": "verified-in-package", "delivery": "zip", "bytes": 134919, "blobSha1": "26afe1e3de59edfdd46041b0c91eae2e7997af1a", "baseV1292": {"bytes": 102618, "blobSha1": "36dc4cdef396a8ce36e0"}, "referenceV133": {"bytes": 111636, "blobSha1": "f63bad75be34e4fadc2795d04a662c7fd63d5bb7"}, "note": "النسخة المرقّعة v134 الحية (33 طريقة حساب + 30 قالبًا معطلًا) — مؤكدة من الحزمة الفعلية — نسخة الأساس v129.2 مسترجعة بتّيًا بالكامل في حزمة الاسترداد archive-v129.2"},
+  {"path": "site/estimates.html", "status": "verified-in-package", "delivery": "zip", "bytes": 66900, "blobSha1": "ec0af38a310671fc033cb3a2b8b34f2ee23bfa6c", "baseV1292": {"bytes": 67836, "blobSha1": "ad76dc18fd160cecceef"}},
+  {"path": "site/report/index.html", "status": "verified-in-package", "delivery": "zip", "bytes": 120975, "blobSha1": "4ff0774c98d7ca2c26c11efcaf5be6aeff41cafb", "baseV1292": {"bytes": 116507, "blobSha1": "8f939bc62dfb1dc9f9cf"}},
+  {"path": "site/customers.json", "status": "verified-in-package", "delivery": "zip", "bytes": 21303, "blobSha1": "348e292a937925694376e87b90c32bb2684f5d7b", "note": "بيانات عملاء — لا تغادر الجهاز وفق سياسة .gitignore — في الحزمة المحلية فقط"},
+  {"path": "site/prices.json", "status": "verified-in-package", "delivery": "zip", "bytes": 10470, "blobSha1": "b6f90e4cd88ceadf1b13c920f809fbb3a1661e4c"}
  ],
+ "package": {
+  "file": "elevators-system-v134.zip",
+  "filesCount": 65,
+  "unpackedBytes": 1576475,
+  "builtAt": "2026-12-10T13:56-14:09",
+  "verification": "كل الملفات تتحقق بتّيًا ضد manifest-v134.0.json المرفوع في الريمو — تشمل الملفات الكبيرة المرقّعة الثلاثة + نسخ الموقعين + وقت التشغيل + README.repo.md (9db8951d/23171)"
+ },
+ "preservedInHistory": {
+  "note": "نسختا إعادة البناء المحفوظتان بتّيًا في تاريخ git (لا حذف أبدًا) — تُسترجعان بأي وقت من الالتزامات المذكورة",
+  "items": [
+   {"path": "حوكمة-المؤشرات-v134-معاد-بناؤه.js (كانت في المسار القانوني)", "bytes": 17047, "blobSha1": "6835bb31bee2b16af21a9605f8644f73a7caf72c", "commits": "08256dc3 → 012b4fc2", "note": "إعادة بناء وفق المواصفة الموثقة — selftest 6/6 — العمارة: مكتبة عامة UMD"},
+   {"path": "التقرير-النهائي-للتحقق-v134-معاد-بناؤه.md (كان في المسار القانوني)", "bytes": 9454, "blobSha1": "72c55b14322a067127cde4fdefbe674bd83922a6", "commits": "cdcde535 → 012b4fc2", "note": "إعادة بناء بالأدلة الحية لجلسة الجرد والاسترداد"}
+  ]
+ },
+ "recoverySeries": {
+  "name": "v134-r",
+  "commits": ["08256dc3 (1/4 إعادة بناء الحوكمة)", "cdcde535 (2/4 إعادة بناء التقرير)", "b49c7449 (3/4 تقرير الجرد)", "012b4fc2 (4/4 manifest v134.1)", "dbe209e9 (5/6 استعادة الأصول الأصلية)", "7178c78b (6/7 استعادة التقرير الأصلي + دليل التصدير)", "هذا الالتزام (7/8 manifest v134.2)", "التالي: README v134 (8/8)"],
+  "lossesFound": 10,
+  "lossesResolved": 9,
+  "lossRemainingHistoricalOnly": 1
+ },
  "stats": {
-  "repoFiles": 49,
+  "repoFiles": 51,
   "packageOnlyFiles": 7,
-  "total": 56,
-  "baseV1292Coverage": "32/37 مثبتة بتّيًا (86.5%) + تطور موثق + 4 بمسار استرجاع مضبوط"
+  "total": 58,
+  "baseV1292Coverage": "32/37 مثبتة بتّيًا (86.5%) + تطور موثق + الباقي ببصمات حية مؤكدة من الحزمة"
  }
 }
