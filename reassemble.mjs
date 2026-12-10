@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* reassemble.mjs — عدة التحقق البتّي لتصدير elevators-system (v130)
+/* reassemble.mjs — عدة التحقق البتّي لتصدير elevators-system (v131)
    الاستخدام:
      node reassemble.mjs            ← فحص: يتحقق من كل ملف في manifest.files (بصمة git-blob SHA1)
                                        ويبني ما ينقصه من manifest.partsKit عند توفر الأجزاء
@@ -9,7 +9,7 @@
    المنطق:
      - الملفات الموجودة محليًا تُفحص بالبصمة (القرص هو الحقيقة المطلقة).
      - الملفات المفقودة ذات partsKit تُبنى من الأجزاء وتُفحص بعد البناء.
-     - الملفات المفقودة بلا أجزاء (تُسلّم عبر حزمة v130 ZIP) تُعلّم تحذيرًا لا فشلًا. */
+     - الملفات المفقودة بلا أجزاء (تُسلّم عبر حزمة v131 ZIP) تُعلَّم تحذيرًا لا فشلًا. */
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 const blob = (data) => {
@@ -49,7 +49,7 @@ for (const f of files) {
     continue;
   }
   pkg++;
-  console.log(`📦 يُسلّم عبر حزمة v130 (غير مطلوب في الريبو): ${f.path} — ${f.bytes} بايت`);
+  console.log(`📦 يُسلَّم عبر حزمة v131 (غير مطلوب في الريبو): ${f.path} — ${f.bytes} بايت`);
 }
 console.log('—'.repeat(50));
 console.log(`النتيجة: ${okc} ملف مطابق ✓ | ${built} من الأجزاء 🧩 | ${pkg} عبر الحزمة 📦 | ${fail} فاشل ✗`);
