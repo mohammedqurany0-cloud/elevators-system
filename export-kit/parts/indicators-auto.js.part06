@@ -1,0 +1,145 @@
+      item.status = 'error'; item.message = String(e.message || e).slice(0, 160);
+    }
+    items.push(item);
+  }
+  let hist = null;
+  if (withHistory) hist = await importHistory(db, only, args && args.force);
+  const summary = { at: new Date().toISOString(), global, holdDays, ok: okCount, held, skipped, total: items.length, items };
+  db.exec('BEGIN');
+  try {
+    setSetting(db, 'riskAutoLastCycle', JSON.stringify({ at: summary.at, ok: okCount, held, skipped, total: items.length }));
+    for (const it of items) {
+      if (it.ok || it.status) setSetting(db, 'riskAutoLast:' + it.code, JSON.stringify({ at: it.ok ? summary.at : (summary.at), ok: it.ok, status: it.status || (it.ok ? 'ok' : 'error'), value: it.value === undefined ? null : it.value, detail: it.detail || it.message || '', method: it.method || '' }));
+    }
+    db.exec('COMMIT');
+  } catch (e) { try { db.exec('ROLLBACK'); } catch (e2) {} throw e; }
+  db.close();
+  writeStateFile(dbPath, summary);
+  if (hist) summary.history = hist;
+  return summary;
+}
+async function runOne(dbPath, args) {
+  const code = String((args && args.code) || '').toUpperCase();
+  const def = AUTO_BY_CODE[code];
+  if (!def) throw new Error('المؤشر غير معروف للأتمتة: ' + code);
+  const r = await runCycle(dbPath, { force: !!(args && args.force), codes: [code] });
+  return { at: r.at, items: r.items.filter((x) => x.code === code) };
+}
+async function importHistory(db, only, force) {
+  const targets = AUTO_CATALOG.filter((d) => d.method === 'WB' && (!only || only.includes(d.code)));
+  let series = 0, points = 0;
+  const details = [];
+  for (const def of targets) {
+    const ind = db.prepare('SELECT id FROM RiskIndicator WHERE code = ?').get(def.code);
+    if (!ind) continue;
+    const ex = db.prepare("SELECT COUNT(*) n FROM RiskIndicatorValue WHERE indicatorId = ? AND source = 'AUTO' AND note LIKE 'AUTO:HISTORY:%'").get(ind.id).n;
+    if (ex > 0 && !force) { details.push({ code: def.code, skipped: 'مستورد مسبقًا (' + ex + ' نقطة)' }); continue; }
+    try {
+      const rows = await wbSeries(def.wb, def.src3);
+      const nowIso = new Date().toISOString();
+      db.exec('BEGIN');
+      for (const r of rows) {
+        let v = r.value;
+        if (def.pct && v <= 1) v = v * 100;
+        if (def.deficit) v = -v;
+        const when = r.year + '-12-31T00:00:00.000Z';
+        const exd = db.prepare("SELECT id FROM RiskIndicatorValue WHERE indicatorId = ? AND substr(date,1,4) = ? AND source = 'AUTO' AND note LIKE 'AUTO:HISTORY:%'").get(ind.id, String(r.year));
+        if (exd) db.prepare('UPDATE RiskIndicatorValue SET value = ? WHERE id = ?').run(round(v, 4), exd.id);
+        else db.prepare('INSERT INTO RiskIndicatorValue (id, indicatorId, date, value, note, source, createdAt) VALUES (?,?,?,?,?,?,?)')
+          .run('RIV-H-' + def.code + '-' + r.year, ind.id, when, round(v, 4), 'AUTO:HISTORY:WB:' + def.wb + ':' + r.year, 'AUTO', nowIso);
+        points++;
+      }
+      db.exec('COMMIT');
+      series++; details.push({ code: def.code, points: rows.length });
+      await sleep(350);
+    } catch (e) {
+      try { db.exec('ROLLBACK'); } catch (e2) {}
+      details.push({ code: def.code, error: String(e.message || e).slice(0, 120) });
+    }
+  }
+  return { series, points, details };
+}
+async function runHistory(dbPath, args) {
+  const only = args && args.code ? [String(args.code).toUpperCase()] : null;
+  const db = openDb(dbPath, false);
+  ensureCatalog(db, null);
+  const r = await importHistory(db, only, !!(args && args.force));
+  db.close();
+  return r;
+}
+function readToggles(db) {
+  const out = {};
+  for (const def of AUTO_CATALOG) out[def.code] = getSetting(db, 'riskAutoOff:' + def.code, '0') === '1';
+  return out;
+}
+function runToggle(dbPath, args) {
+  const db = openDb(dbPath, false);
+  ensureCatalog(db, null);
+  const on = !!(args && args.on);
+  if (args && args.global !== undefined) setSetting(db, 'riskAutoGlobal', on ? '1' : '0');
+  if (args && args.holdDays !== undefined) { const hd = clamp(Math.round(Number(args.holdDays) || 30), 0, 365); setSetting(db, 'riskAutoHoldDays', String(hd)); }
+  let toggled = [];
+  if (args && args.code) { const c = String(args.code).toUpperCase(); if (!AUTO_BY_CODE[c]) throw new Error('كود غير معروف: ' + c); setSetting(db, 'riskAutoOff:' + c, on ? '0' : '1'); toggled = [c]; }
+  const st = { at: new Date().toISOString(), global: getSetting(db, 'riskAutoGlobal', '1') !== '0', holdDays: Number(getSetting(db, 'riskAutoHoldDays', '30')) || 30, manualOnly: readToggles(db) };
+  db.close();
+  writeStateFile(dbPath, st);
+  st.toggled = toggled;
+  return st;
+}
+function runStatus(dbPath) {
+  const db = openDb(dbPath, true);
+  ensureCatalog(db, null);
+  const items = [];
+  for (const def of AUTO_CATALOG) {
+    const ind = db.prepare('SELECT id, active FROM RiskIndicator WHERE code = ?').get(def.code);
+    let lastAuto = null, lastManual = null, values = 0;
+    if (ind) {
+      const a = db.prepare("SELECT value, date, note FROM RiskIndicatorValue WHERE indicatorId = ? AND source = 'AUTO' ORDER BY date DESC LIMIT 1").get(ind.id);
+      if (a) lastAuto = { value: Number(a.value), date: String(a.date).slice(0, 16).replace('T', ' '), note: String(a.note || '') };
+      const m = latestManual(db, ind.id);
+      if (m) lastManual = m;
+      values = db.prepare('SELECT COUNT(*) n FROM RiskIndicatorValue WHERE indicatorId = ?').get(ind.id).n;
+    }
+    let last = null;
+    try { const s = getSetting(db, 'riskAutoLast:' + def.code, ''); if (s) last = JSON.parse(s); } catch (e) {}
+    items.push({ code: def.code, name: def.nameAr, cat: def.cat, sub: def.sub, unit: def.unit, method: def.method, active: ind ? !!ind.active : false, values, lastAuto, lastManual, last: last || null, manualOnly: getSetting(db, 'riskAutoOff:' + def.code, '0') === '1' });
+  }
+  const st = { ok: true, action: 'status', at: new Date().toISOString(), global: getSetting(db, 'riskAutoGlobal', '1') !== '0', holdDays: Number(getSetting(db, 'riskAutoHoldDays', '30')) || 30, items, at2: null };
+  let lastCycle = null;
+  try { const s = getSetting(db, 'riskAutoLastCycle', ''); if (s) lastCycle = JSON.parse(s); } catch (e) {}
+  st.lastCycle = lastCycle;
+  db.close();
+  return st;
+}
+function writeStateFile(dbPath, summary) {
+  try {
+    const logsDir = path.join(path.dirname(path.dirname(dbPath)), 'logs');
+    try { fs.mkdirSync(logsDir, { recursive: true }); } catch (e) {}
+    fs.writeFileSync(path.join(logsDir, 'indicators-auto-state.json'), JSON.stringify(summary, null, 1));
+  } catch (e) { /* أفضل جهد — الملف اختياري */ }
+}
+
+/* ================= التشغيل من سطر الأوامر ================= */
+(async () => {
+  const argv = process.argv.slice(2);
+  const dbPath = argv[0];
+  const action = argv[1] || 'status';
+  let args = {};
+  try { args = argv[2] ? JSON.parse(argv[2]) : {}; } catch (e) { console.error('JSON الوسائط غير صالح: ' + e.message); process.exit(2); }
+  if (!dbPath) { console.error('مسار القاعدة مفقود'); process.exit(2); }
+  try {
+    let out;
+    if (action === 'cycle') out = await runCycle(dbPath, args);
+    else if (action === 'one') out = await runOne(dbPath, args);
+    else if (action === 'history') out = await runHistory(dbPath, args);
+    else if (action === 'toggle') out = runToggle(dbPath, args);
+    else if (action === 'status') out = runStatus(dbPath);
+    else throw new Error('إجراء غير معروف: ' + action + ' — المتاح: cycle/one/history/toggle/status');
+    out.ok = out.ok !== false;
+    out.action = out.action || action;
+    process.stdout.write(JSON.stringify(out));
+  } catch (e) {
+    process.stdout.write(JSON.stringify({ ok: false, action, reason: String(e.message || e).slice(0, 200) }));
+    process.exit(1);
+  }
+})();
