@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>المزامنة مع الموقعين — العملاء الأحياء والأسعار ⇐ نظام المصاعد</title>
+<style>
+:root{--bg:#f6f4f0;--card:#fff;--ink:#1c1917;--mut:#78716c;--line:#e7e5e4;--ok:#059669;--warn:#b45309;--bad:#b00020;--acc:#0f766e}
+@media(prefers-color-scheme:dark){:root{--bg:#0c0a09;--card:#1c1917;--ink:#f5f5f4;--mut:#a8a29e;--line:#292524;--acc:#2dd4bf}}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',Tahoma,Arial,sans-serif;background:var(--bg);color:var(--ink);line-height:1.8;padding:clamp(12px,3vw,28px)}
+.wrap{max-width:920px;margin:0 auto}
+h1{font-size:clamp(1.3rem,4.5vw,1.9rem);margin-bottom:6px}
+.sub{color:var(--mut);font-size:clamp(.82rem,2.6vw,.95rem);margin-bottom:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:clamp(12px,2.5vw,18px);margin-bottom:14px}
+.card h2{font-size:clamp(1rem,3vw,1.15rem);margin-bottom:8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.badge{background:var(--acc);color:#fff;border-radius:99px;padding:1px 10px;font-size:.78rem;font-weight:700}
+.badge.warn{background:var(--warn)}.badge.bad{background:var(--bad)}.badge.zero{background:var(--mut)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
+button{border:0;border-radius:10px;padding:10px 16px;font-size:.92rem;font-weight:700;cursor:pointer;background:var(--acc);color:#fff;transition:filter .15s}
+button:hover{filter:brightness(1.08)}
+button.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+button.small{padding:6px 12px;font-size:.8rem}
+button:disabled{opacity:.5;cursor:not-allowed}
+table{width:100%;border-collapse:collapse;font-size:.85rem;margin-top:8px}
+th,td{border:1px solid var(--line);padding:6px 8px;text-align:right}
+th{background:rgba(15,118,110,.08)}
+.tbl-wrap{overflow-x:auto;border-radius:8px}
+.mut{color:var(--mut);font-size:.82rem}
+.ok{color:var(--ok);font-weight:700}.warn{color:var(--warn);font-weight:700}.bad{color:var(--bad);font-weight:700}
+.note{background:rgba(180,83,9,.08);border:1px solid rgba(180,83,9,.35);border-radius:10px;padding:10px 12px;font-size:.85rem;margin-top:8px}
+ul{padding-inline-start:20px;font-size:.86rem}
+code{background:rgba(15,118,110,.08);border-radius:6px;padding:1px 6px;font-size:.85em}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🔄 المزامنة مع الموقعين — تحديث بيانات النظام كما هي على الموقعين</h1>
+  <p class="sub">تجلب هذه الصفحة <b>البيانات الحية المنشورة</b> من موقعي هاني حسن مباشرة (بدون توكن وبدون رفع صفحات): قاعدة العملاء المضمّنة في صفحة التقرير (C0) + customers.json + prices.json + النسخة الموحدة site-export.json إن نُشرت — ثم تعرضها معاينة وتطبّقها على النظام <b>بلا حذف تلقائي أبدًا</b>.</p>
+
+  <div class="card">
+    <h2>1) الجلب الحي <span class="badge" id="b-live">—</span></h2>
+    <p class="mut">سلسلة مصادر بديلة لكل ملف: raw.githubusercontent.com ← cdn.jsdelivr.net ← github.io المنشور.</p>
+    <div class="row">
+      <button id="b-fetch">🔄 جلب كل المصادر الآن</button>
+      <span class="mut" id="fetch-info"></span>
+    </div>
+    <div class="row" id="src-state"></div>
+  </div>
+
+  <div class="card">
+    <h2>2) معاينة الدمج (C0 + customers.json + الأسعار)</h2>
+    <div id="prev"><p class="mut">اضغط «جلب كل المصادر الآن» أولًا.</p></div>
+    <div class="note">قواعد الدمج الثابتة (v133): <b>C0 يفوز</b> في العميل المتطابق بالكود مع الاحتفاظ برابط الخريطة من customers.json؛ عملاء customers.json فقط يُضافون؛ العميل المحلي غير الموجود في المصادر لا يُمسّ إطلاقًا؛ <b>لا حذف تلقائي أبدًا</b> (del/rptd تُسجَّل في السجل ولا تُنفَّذ).</div>
+  </div>
+
+  <div class="card">
+    <h2>3) التطبيق على النظام</h2>
+    <div class="row">
+      <button id="b-apply" disabled>🚀 تطبيق مباشر عبر البوابة (المدير)</button>
+      <button id="b-dl" disabled class="ghost">⬇️ تنزيل نسخة موحدة site-export.json</button>
+    </div>
+    <p class="mut" id="apply-note">«التطبيق المباشر» يعمل فقط عندما تُفتح هذه الصفحة من داخل النظام الجاري (نفس المنفذ، بجلسة مدير). عند الفتح من مكان آخر: نزّل النسخة الموحدة ثم الصقها في النظام من «جسر الويب ← النسخة الموحدة» — أو استخدم زر «استيراد شامل ذكي من الموقعين» مباشرة داخل النظام.</p>
+    <div id="apply-out"></div>
+  </div>
+
+  <div class="card">
+    <h2>4) بديل بدون شبكة — ملفات يدوية</h2>
+    <p class="mut">إن حُجبت الشبكة: حمّل الملفات الثلاثة يدويًا من المستودعين ثم اخترها هنا (customers.json / prices.json / index.html من مستودع hanyhassan-report).</p>
+    <div class="row">
+      <label class="mut">customers.json <input type="file" id="f-c" accept=".json"></label>
+      <label class="mut">prices.json <input type="file" id="f-p" accept=".json"></label>
+      <label class="mut">index.html (صفحة التقرير) <input type="file" id="f-r" accept=".html"></label>
+    </div>
+    <div class="row"><button id="b-parse" class="ghost small">🔎 تحليل الملفات المختارة</button></div>
+  </div>
+</div>
+
+<script>
+(function(){
+'use strict';
+var $=function(id){return document.getElementById(id)};
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]})}
+
+var SRC_HH='diaaamin123-prog/hanyhassan', SRC_RPT='diaaamin123-prog/hanyhassan-report';
+function urls(repo,path){return [
+  'https://raw.githubusercontent.com/'+repo+'/main/'+path,
+  'https://cdn.jsdelivr.net/gh/'+repo+'@main/'+path,
+  'https://diaaamin123-prog.github.io/'+repo+'/'+path
+]}
+var SOURCES={
+  customers: urls(SRC_HH,'customers.json'),
+  prices:    urls(SRC_HH,'prices.json'),
+  reportPage:urls(SRC_RPT,'index.html'),
+  siteExport:urls(SRC_HH,'site-export.json')
+};
+var LABELS=['raw.githubusercontent.com','cdn.jsdelivr.net','github.io'];
+
+var DATA={customers:null,prices:null,c0:null,siteExport:null,used:{}};
+
+function fetchAny(urlsList,asText){
+  var i=0;
+  function tryOne(){
+    if(i>=urlsList.length)return Promise.reject(new Error('كل المصادر فشلت'));
+    return fetch(urlsList[i]+'?v='+Date.now(),{cache:'no-store'}).then(function(r){
+      if(!r.ok)throw new Error('HTTP '+r.status);
+      return asText?r.text():r.json();
+    }).then(function(d){DATA.used[urlsList===SOURCES.customers?'customers':urlsList===SOURCES.prices?'prices':urlsList===SOURCES.reportPage?'reportPage':'siteExport']=LABELS[i];return d})
+      .catch(function(e){i++;return tryOne()});
+  }
+  return tryOne();
+}
+
+/* مستخرج المصفوفة المضمنة — نفس منطق البوابة المشحون v133 (عداد يبدأ من 1) */
+function extractEmbeddedArray(html,varName){
+  var s=String(html||'');
+  var m=s.match(new RegExp('(?:const|var|let)\\s+'+varName+'\\s*=\\s*\\['));
+  if(!m)return null;
+  var i=m.index+m[0].length,start=i-1,depth=1,inStr=false,q='',esc2=false;
+  for(;i<s.length;i++){
+    var ch=s[i];
+    if(inStr){if(esc2)esc2=false;else if(ch==='\\')esc2=true;else if(ch===q)inStr=false}
+    else if(ch==='"'||ch==="'"||ch==='`'){inStr=true;q=ch}
+    else if(ch==='[')depth++;
+    else if(ch===']'){depth--;if(depth===0)return s.slice(start,i+1)}
+  }
+  return null;
+}
+
+function fetchAll(){
+  return Promise.allSettled([
+    fetchAny(SOURCES.customers,false),
+    fetchAny(SOURCES.prices,false),
+    fetchAny(SOURCES.reportPage,true),
+    fetchAny(SOURCES.siteExport,false).catch(function(){return null})
+  ]).then(function(res){
+    DATA.customers=res[0].status==='fulfilled'?res[0].value:null;
+    DATA.prices=res[1].status==='fulfilled'?res[1].value:null;
+    DATA.c0=null;
+    if(res[2].status==='fulfilled'){
+      var arr=extractEmbeddedArray(res[2].value,'C0');
+      try{DATA.c0=arr?JSON.parse(arr):null}catch(e){DATA.c0=null}
+    }
+    DATA.siteExport=res[3].status==='fulfilled'?res[3].value:null;
+    return DATA;
+  });
+}
+
+function mergeCustomers(){
+  var byCode={},i,r,c;
+  var base=DATA.customers?(Array.isArray(DATA.customers)?DATA.customers:(DATA.customers.list||[])):[];
+  var mod=DATA.customers&&DATA.customers.mod&&typeof DATA.customers.mod==='object'&&!Array.isArray(DATA.customers.mod)?DATA.customers.mod:{};
+  for(i=0;i<base.length;i++){r=base[i];c=String(r&&r.c||'').trim();if(c&&r.n)byCode[c]={c:c,n:r.n,a:r.a||'',l:r.l!=null?r.l:'',p:r.p||[],m:r.m||''}}
+  for(c in mod){r=mod[c];if(r&&r.n)byCode[String(c).trim()]={c:String(c).trim(),n:r.n,a:r.a||'',l:r.l!=null?r.l:'',p:r.p||[],m:r.m||''}}
+  var shared=0,onlyC0=0;
+  var c0=DATA.c0||[];
+  for(i=0;i<c0.length;i++){r=c0[i];c=String(r&&r.c||'').trim();if(!c||!r.n)continue;
+    if(byCode[c]){shared++;byCode[c]={c:c,n:r.n,a:r.a||byCode[c].a,l:r.l!=null?r.l:byCode[c].l,p:r.p&&r.p.length?r.p:byCode[c].p,m:byCode[c].m,v:r.v,bt:r.bt,nt:r.nt}}
+    else{onlyC0++;byCode[c]={c:c,n:r.n,a:r.a||'',l:r.l!=null?r.l:'',p:r.p||[],m:'',v:r.v,bt:r.bt,nt:r.nt}}}
+  var list=[];for(c in byCode)list.push(byCode[c]);
+  return {list:list,shared:shared,onlyC0:onlyC0,baseCodes:Object.keys(mod).length+base.length};
+}
+
+function badge(el,ok,warn,txt){el.className='badge'+(ok?'':warn?' warn':' bad');el.textContent=txt}
+
+function mini(cols,rows,max){
+  if(!rows||!rows.length)return '<p class="mut">لا بيانات.</p>';
+  var h='<div class="tbl-wrap"><table><tr>'+cols.map(function(c){return '<th>'+c[1]+'</th>'}).join('')+'</tr>';
+  rows.slice(0,max||6).forEach(function(r){h+='<tr>'+cols.map(function(c){return '<td>'+esc(c[0](r))+'</td>'}).join('')+'</tr>'});
+  return h+'</table></div>';
+}
+function notesOf(r){var x=[];if(r.l!==''&&r.l!=null)x.push('الخط: '+r.l);if(r.m)x.push('لوكيشن');if(r.v!=null)x.push('قيمة التعاقد: '+r.v+(r.bt?' ('+r.bt+')':''));if(r.nt)x.push(r.nt);return x.join(' — ')}
+
+function render(){
+  var p=$('prev'),m=mergeCustomers(),bits=[];
+  var pN=DATA.prices&&DATA.prices.items?DATA.prices.items.length:0;
+  var fN=DATA.siteExport&&Array.isArray(DATA.siteExport.followups)?DATA.siteExport.followups.length:0;
+  var live=!!(m.list.length||pN);
+  badge($('b-live'),live,!live,live?'مصادر حية متصلة':'فشل الجلب');
+  var st=[];
+  st.push('<span class="badge'+(m.list.length?'':' zero')+'">👥 عملاء مدموجون: '+m.list.length+'</span>');
+  st.push('<span class="badge'+(m.shared?'':' zero')+'">🔁 متطابقون (C0 ∪ customers.json): '+m.shared+'</span>');
+  st.push('<span class="badge'+(m.onlyC0?'':' zero')+'">➕ حصريون لصفحة التقرير: '+m.onlyC0+'</span>');
+  st.push('<span class="badge'+(pN?'':' zero')+'">🏷️ أسعار منشورة: '+pN+(DATA.prices&&DATA.prices.v?' — إصدار '+esc(DATA.prices.v):'')+'</span>');
+  st.push('<span class="badge'+(fN?'':' zero')+'">🧾 متابعات (site-export): '+fN+'</span>');
+  bits.push('<div class="row">'+st.join('')+'</div>');
+  bits.push('<details><summary>👥 عينة العملاء المدموجين</summary>'+mini([
+    [function(r){return r.c}, 'الكود'],[function(r){return r.n},'الاسم'],[function(r){return r.a},'العنوان'],[notesOf,'الغني (خط/عقد/ملاحظات)']
+  ],m.list)+'</details>');
+  if(pN)bits.push('<details><summary>🏷️ عينة الأسعار</summary>'+mini([
+    [function(r){return r.n},'البند'],[function(r){return r.p},'السعر']
+  ],DATA.prices.items)+'</details>');
+  bits.push('<p class="'+(live?'ok':'bad')+'">'+(live?'✅ البيانات الحية جاهزة للتطبيق أو التصدير.':'⚠️ تعذر الجلب — استخدم البديل اليدوي أدناه أو تحقق من اتصالك.')+'</p>');
+  p.innerHTML=bits.join('');
+  $('b-dl').disabled=!live;$('b-apply').disabled=!live;
+}
+
+function sameOriginApp(){
+  try{return location.protocol.startsWith('http')&&!!(window.__GW&&window.__GW.version)}catch(e){return false}
+}
+
+function buildExport(){
+  var m=mergeCustomers();
+  return {
+    kind:'hh-site-export',
+    generatedAt:new Date().toISOString(),
+    site:'مزامنة-مع-الموقعين.html (v133 — مباشر من المصادر المنشورة)',
+    prices:DATA.prices||null,
+    customers:{list:m.list,mod:{},del:[],sh:[],tl:[]},
+    priceEdits:[],reportAddedCustomers:[],reportMods:{},reportDeleted:[],
+    estimate:null,estimateCounters:null,followups:(DATA.siteExport&&DATA.siteExport.followups)||[],
+    technicians:(DATA.siteExport&&DATA.siteExport.technicians)||[],draft:null,hasGhtok:false
+  };
+}
+
+function dl(){
+  var blob=new Blob([JSON.stringify(buildExport(),null,1)],{type:'application/json'});
+  var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='site-export.json';a.click();
+  setTimeout(function(){URL.revokeObjectURL(a.href)},2000);
+}
+
+function applyDirect(){
+  var out=$('apply-out');
+  if(!sameOriginApp()){
+    out.innerHTML='<p class="bad">التطبيق المباشر يعمل فقط من داخل النظام الجاري (نفس المنفذ وبجلسة مدير). نزّل النسخة الموحدة أو استخدم زر «استيراد شامل ذكي من الموقعين» داخل النظام.</p>';return;
+  }
+  out.innerHTML='<p class="mut">جارٍ التطبيق المباشر (عملاء أحياء + أسعار)…</p>';
+  function post(kind,label){
+    return fetch('/api2/io/preset',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind:kind,mode:'apply'})})
+      .then(function(r){return r.json()}).then(function(d){return{label:label,d:d}});
+  }
+  Promise.allSettled([post('hanyhassan-report-page','العملاء الأحياء (C0 + customers.json)'),post('hanyhassan-prices','الأسعار (prices.json)')])
+    .then(function(rs){
+      var rows=rs.map(function(x){return x.value||{label:'—',d:{ok:false,reason:String(x.reason)}}});
+      var h='<div class="tbl-wrap"><table><tr><th>القسم</th><th>الحالة</th><th>جديد</th><th>محدَّث</th><th>تخطٍ</th><th>المصدر/السبب</th></tr>';
+      rows.forEach(function(x){var d=x.d||{};h+='<tr><td>'+esc(x.label)+'</td><td>'+(d.ok?'<span class="ok">تم</span>':'<span class="bad">فشل</span>')+'</td><td>'+(d.created!=null?d.created:'—')+'</td><td>'+(d.updated!=null?d.updated:'—')+'</td><td>'+(d.skipped!=null?d.skipped:'—')+'</td><td>'+esc(d.source||d.reason||'')+'</td></tr>'});
+      out.innerHTML=h+'</table></div><p class="mut">لا حذف تلقائي — العملاء المحليون خارج المصادر لم يُمسّوا.</p>';
+    });
+}
+
+function parseManual(){
+  var c=$('f-c').files[0],p=$('f-p').files[0],r=$('f-r').files[0];
+  var jobs=[];
+  function read(file,kind,asText){return file?new Promise(function(res){var fr=new FileReader();fr.onload=function(){try{var v=asText?fr.result:JSON.parse(fr.result);DATA[kind]=v;res(kind+': تم')}catch(e){res(kind+': '+e.message)}};fr.readAsText(file)}):Promise.resolve(kind+': لم يُختار')}
+  Promise.all([read(c,'customers',false),read(p,'prices',false),read(r,'c0',true)]).then(function(msgs){
+    if(DATA.c0&&!Array.isArray(DATA.c0)){var arr=extractEmbeddedArray(DATA.c0,'C0');try{DATA.c0=arr?JSON.parse(arr):null}catch(e){DATA.c0=null}}
+    render();
+    $('fetch-info').textContent='ملفات يدوية: '+msgs.join(' | ');
+  });
+}
+
+$('b-fetch').onclick=function(){
+  $('fetch-info').textContent='جارٍ الجلب من ثلاث سلاسل مصادر…';
+  fetchAll().then(function(){
+    render();
+    var u=DATA.used||{};
+    $('fetch-info').textContent='المصادر: customers='+esc(u.customers||'—')+' | prices='+esc(u.prices||'—')+' | صفحة التقرير='+esc(u.reportPage||'—')+' | site-export='+(DATA.siteExport?esc(u.siteExport||'—'):'غير منشور بعد (اختياري)');
+  }).catch(function(e){$('fetch-info').textContent='فشل: '+(e.message||e);badge($('b-live'),0,0,'فشل')});
+};
+$('b-dl').onclick=dl;
+$('b-apply').onclick=applyDirect;
+$('b-parse').onclick=parseManual;
+if(sameOriginApp())$('apply-note').innerHTML='<span class="ok">النظام متصل (جلسة جسر الويب نشطة) — التطبيق المباشر متاح.</span> التطبيق يمر عبر /api2/io/preset بصلاحية المدير فقط.';
+})();
+</script>
+</body>
+</html>
