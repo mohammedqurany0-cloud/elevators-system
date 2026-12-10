@@ -3,7 +3,7 @@
  "repo": "mohammedqurany0-cloud/elevators-system",
  "branch": "main",
  "version": "130.0",
- "note": "v130: الأتمتة الكاملة للمؤشرات — indicators-auto.js يُبنى من 6 أجزاء مُثبتة (node reassemble.mjs --build)؛ الملفات الموسومة zip تُسلَّم عبر elevators-system-v130.zip؛ البصمات هي الحقيقة المطلقة (manifest.json ذاته خارج القائمة لأنه لا يمكن بصمه ذاتيًا)",
+ "note": "v130: الأتمتة الكاملة للمؤشرات — indicators-auto.js يُبنى من 6 أجزاء مُثبتة (node reassemble.mjs --build)؛ الملفات الموسومة zip تُسلّم عبر elevators-system-v130.zip؛ البصمات هي الحقيقة المطلقة (manifest.json ذاته خارج القائمة لأنه لا يمكن بصمه ذاتيًا)",
  "files": [
   {
    "path": ".gitignore",
@@ -13,14 +13,14 @@
   },
   {
    "path": "GITHUB-EXPORT.md",
-   "bytes": 4018,
-   "blobSha1": "43c3e3ecf3d7108a757784ee2f76b2e47dd49533",
+   "bytes": 4016,
+   "blobSha1": "c61648d42a50bc929438da0bc5cb6aac3228f5f7",
    "delivery": "repo"
   },
   {
    "path": "PATCH-NOTES-v130.md",
-   "bytes": 5328,
-   "blobSha1": "012be15e6ea3daf6dce2504550d2be5f0297b5a8",
+   "bytes": 5324,
+   "blobSha1": "0636df105e41aaccaabf9e047f3397f80118ff30",
    "delivery": "repo"
   },
   {
@@ -31,8 +31,8 @@
   },
   {
    "path": "reassemble.mjs",
-   "bytes": 3341,
-   "blobSha1": "1a44cb6f3cce8887e15d3c0bae39d9d26daecedd",
+   "bytes": 3339,
+   "blobSha1": "51fc71789927579e2020313adb5475a1d4e0618d",
    "delivery": "repo"
   },
   {
