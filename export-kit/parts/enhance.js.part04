@@ -1,0 +1,141 @@
+            sOut.appendChild(el('div', { class: 'gw-empty', text: 'جارٍ قراءة السلاسل…' }));
+            api('/api2/macro/series').then(function (r) {
+              sOut.innerHTML = '';
+              if (!r.ok || !r.series || !r.series.length) { sOut.appendChild(el('div', { class: 'gw-empty', text: 'لا سلاسل مخزنة بعد — اضغط «شغّل الآن»' })); return; }
+              r.series.forEach(function (g) {
+                var c = el('div', { class: 'gw-card' });
+                c.appendChild(el('h3', { text: g.key + ' — ' + g.country }));
+                c.appendChild(el('div', { class: 'gw-spark', text: sparkline(g.points) }));
+                var rr = el('div', { class: 'gw-row' });
+                rr.appendChild(el('span', { class: 'gw-chip', text: 'سنوات: ' + g.count }));
+                rr.appendChild(el('span', { class: 'gw-chip', text: 'الأخير: ' + fmt(g.last) }));
+                rr.appendChild(el('span', { class: 'gw-chip', text: 'مدى: ' + fmt(g.min) + ' ← ' + fmt(g.max) }));
+                if (g.cagr !== null) rr.appendChild(el('span', { class: 'gw-chip', text: 'نمو سنوي مركب: ' + g.cagr + '%' }));
+                c.appendChild(rr);
+                sOut.appendChild(c);
+              });
+            }).catch(function (e) { sOut.innerHTML = ''; sOut.appendChild(el('div', { class: 'gw-empty', text: t('unavail') + ' — ' + e.message })); });
+          }
+          loadSeries();
+        }).catch(function (e) { holder.innerHTML = ''; holder.appendChild(el('div', { class: 'gw-empty', text: t('unavail') + ' — ' + e.message })); });
+      }
+      load();
+    });
+  }
+
+  /* ================= v113: لوحة الشبكة العصبية الحية 🧬 ================= */
+  function openNeuroPanel() {
+    openPanel('🧬 الشبكة العصبية الحية — كل المستندات والبنود والمكونات', function (body) {
+      var holder = el('div');
+      body.appendChild(holder);
+      holder.appendChild(el('div', { class: 'gw-empty', text: 'جارٍ قراءة حالة الشبكة…' }));
+      function load() {
+        holder.innerHTML = '';
+        api('/api2/neuro').then(function (d) {
+          if (!d.ok) { holder.appendChild(el('div', { class: 'gw-empty', text: d.reason || 'الشبكة تبني نفسها الآن — أول دورة بعد الإقلاع تستغرق نحو دقيقة' })); return; }
+          var st = el('div', { class: 'gw-row' });
+          st.appendChild(el('span', { class: 'gw-chip', text: 'كيانات حية: ' + d.entities }));
+          st.appendChild(el('span', { class: 'gw-chip', text: 'روابط تشابه: ' + d.links }));
+          st.appendChild(el('span', { class: 'gw-chip', text: 'عناقيد: ' + d.clusters }));
+          st.appendChild(el('span', { class: 'gw-chip', text: 'دورات إعادة بناء: ' + d.runs }));
+          holder.appendChild(st);
+          holder.appendChild(el('div', { class: 'gw-sub', text: 'آخر بناء: ' + String(d.builtAt || '—').slice(0, 16).replace('T', ' ') + ' — يُعاد البناء تلقائيًا كل 5 دقائق مع كل بياناتك الجديدة' }));
+          if (d.byType) {
+            var bt = el('div', { class: 'gw-row' });
+            Object.keys(d.byType).forEach(function (k) { bt.appendChild(el('span', { class: 'gw-chip', text: k + ': ' + d.byType[k] })); });
+            holder.appendChild(bt);
+          }
+          if (d.mlp) {
+            var m = el('div', { class: 'gw-card' });
+            m.appendChild(el('h3', { text: '🧠 الشبكة المتدرجة (MLP) — تنبؤ التحصيل' }));
+            var rr = el('div', { class: 'gw-row' });
+            rr.appendChild(el('span', { class: 'gw-chip', text: d.mlp.architecture }));
+            rr.appendChild(el('span', { class: 'gw-chip', text: 'عصرات تدريب: ' + d.mlp.epochs }));
+            rr.appendChild(el('span', { class: 'gw-chip', text: 'تحسن الخطأ: ' + d.mlp.improvement + '%' }));
+            m.appendChild(rr);
+            m.appendChild(el('div', { class: 'gw-sub', text: 'الخطأ: ' + d.mlp.loss0 + ' ← ' + d.mlp.loss1 + ' على ' + d.mlp.monthsUsed + ' شهر من بياناتك الحقيقية' }));
+            m.appendChild(el('div', { class: 'gw-card', style: 'background:#f0fdf4', text: '📊 توقع إجمالي الشهر القادم: ' + fmt(d.mlp.predictionNextMonth) + ' جنيه' }));
+            holder.appendChild(m);
+          }
+          var sc = el('div', { class: 'gw-card' });
+          sc.appendChild(el('h3', { text: '🔎 بحث دلالي في كل مكونات النظام' }));
+          var row = el('div', { class: 'gw-row' });
+          var inp = el('input', { type: 'text', placeholder: 'مثال: مصعد 8 محطات / متأخرات تحصيل / وحدة تحكم' });
+          row.appendChild(inp);
+          sc.appendChild(row);
+          var out = el('div');
+          sc.appendChild(out);
+          sc.appendChild(el('button', { text: '🔎 ابحث في الشبكة', onclick: function () {
+            out.innerHTML = '';
+            if (!inp.value.trim()) { out.appendChild(el('div', { class: 'gw-sub', text: 'اكتب كلمة للبحث' })); return; }
+            out.appendChild(el('div', { class: 'gw-empty', text: 'جارٍ البحث العصبي…' }));
+            api('/api2/neuro?q=' + encodeURIComponent(inp.value.trim())).then(function (r) {
+              out.innerHTML = '';
+              if (!r.ok || !r.results || !r.results.length) { out.appendChild(el('div', { class: 'gw-empty', text: 'لا نتائج قريبة في الفهرس الحالي' })); return; }
+              out.appendChild(el('div', { class: 'gw-sub', text: 'أقرب ' + r.results.length + ' كيان (فهرس ' + r.indexSize + ' كيان، بُني ' + String(r.indexBuiltAt).slice(11, 16) + ')' }));
+              r.results.forEach(function (x) {
+                var c = el('div', { class: 'gw-card' });
+                var rr2 = el('div', { class: 'gw-row' });
+                rr2.appendChild(el('span', { class: 'gw-chip', text: x.t }));
+                rr2.appendChild(el('span', { class: 'gw-chip', text: 'تشابه ' + Math.round(x.score * 100) + '%' }));
+                c.appendChild(rr2);
+                c.appendChild(el('div', { class: 'gw-sub', text: (x.ref && x.ref !== 'بنود' ? x.ref + ' — ' : '') + x.text }));
+                out.appendChild(c);
+              });
+            }).catch(function (e) { out.innerHTML = ''; out.appendChild(el('div', { class: 'gw-empty', text: t('unavail') + ' — ' + e.message })); });
+          } }));
+          holder.appendChild(sc);
+          if (d.lastError) holder.appendChild(el('div', { class: 'gw-sub', text: 'آخر خطأ دورة: ' + d.lastError + ' — الدائرة تعيد البناء تلقائيًا' }));
+        }).catch(function (e) { holder.innerHTML = ''; holder.appendChild(el('div', { class: 'gw-empty', text: t('unavail') + ' — ' + e.message })); });
+      }
+      load();
+    });
+  }
+
+  /* --- أزرار عائمة --- */
+  function buildFab() {
+    var fab = el('div', { class: 'gw-fab gw-fab-collapsed' });
+    var wrap = el('div', { class: 'gw-fab-wrap' });
+    // v122: الشريط يبدأ مطويًا (زر واحد) ولا يغطي القوائم الفرعية للسايدبار — الفتح بنقرة على 🧰
+    wrap.appendChild(el('button', { title: t('ai'), onclick: openAiPanel, text: '🤖' }));
+    wrap.appendChild(el('button', { class: 'gw-amber', title: 'الذكاء التنبؤي (الطور 3)', onclick: openAi3Panel, text: '🧠' }));
+    wrap.appendChild(el('button', { title: 'الأتمتة والاستمرارية (الطور 4)', onclick: openAutoPanel, text: '⚡' }));
+    wrap.appendChild(el('button', { class: 'gw-amber', title: 'مساعد المعرفة ودليل الرقمنة (الطور 5)', onclick: openKbPanel, text: '📚' }));
+    wrap.appendChild(el('button', { class: 'gw-amber', title: 'جسر الويب والاتصال المباشر (v112)', onclick: openWebPanel, text: '🌐' }));
+    wrap.appendChild(el('button', { class: 'gw-amber', title: 'لوحة القيادة التنفيذية + التنبيهات الذكية + الربحية (v119)', onclick: openDashPanel, text: '📊' }));
+    wrap.appendChild(el('button', { class: 'gw-amber', title: 'جسر واتساب + الفاتورة الإلكترونية المصرية (v120)', onclick: openWaPanel, text: '💬' }));
+    wrap.appendChild(el('button', { class: 'gw-amber', title: 'الاعتماد الآلي للمقايسات + المطابقة البنكية + الأداء (v121)', onclick: openOpsPanel, text: '🏦' }));
+    wrap.appendChild(el('button', { class: 'gw-amber', title: 'الكيانات بالكود الفعلي + البحث بالكود أو الاسم (v122)', onclick: openEntityPanel, text: '📇' }));
+    wrap.appendChild(el('button', { class: 'gw-amber', title: 'CRM شاملة — المحتملون والفرص والتفاعلات والمتابعات والحملات ونظرة 360 (v123)', onclick: openCrmPanel, text: '🤝' }));
+    wrap.appendChild(el('button', { class: 'gw-amber', title: 'المؤشرات الاقتصادية والتنبؤ اللحظي — صحة المصادر وتعبئة حية وتنظيف الكتالوج (v124)', onclick: openIndPanel, text: '🎯' }));
+    wrap.appendChild(el('button', { class: 'gw-amber', title: 'الموارد البشرية الشاملة — ملخص وموظفون وحضور وإجازات ورواتب وتقييمات وتوظيف (v124)', onclick: openHrPanel, text: '🧑‍💼' }));
+    wrap.appendChild(el('button', { class: 'gw-amber', title: 'التقارير المجدولة والتدقيق الموسع والأداء والطباعة (v125/v127)', onclick: openRepPanel, text: '📑' }));
+    wrap.appendChild(el('button', { class: 'gw-amber', title: 'بوابة البيانات الخارجية والمقابلات وحاسبة التسعير (v126/v127)', onclick: openExtPanel, text: '🌐' }));
+    wrap.appendChild(el('button', { title: 'الأمن والتشغيل — الصلاحيات الدقيقة والمنفذ الداخلي والفحص الآلي (v123)', onclick: openSecPanel, text: '🔐' }));
+    wrap.appendChild(el('button', { class: 'gw-amber', title: 'المؤشرات العالمية والسلاسل الزمنية (v113)', onclick: openMacroPanel, text: '🌍' }));
+    wrap.appendChild(el('button', { class: 'gw-amber', title: 'الشبكة العصبية الحية (v113)', onclick: openNeuroPanel, text: '🧬' }));
+    wrap.appendChild(el('button', { class: 'gw-amber', title: t('elev'), onclick: openElevPanel, text: '🛗' }));
+    wrap.appendChild(el('button', { class: 'gw-amber', title: 'البدلات والحوافز والخصومات + كشف الصرف (v115)', onclick: openPdPanel, text: '💰' }));
+    wrap.appendChild(el('button', { title: 'مجلس الأمناء الاستشاري — الحوكمة (v115)', onclick: openCouncilPanel, text: '🏛️' }));
+    wrap.appendChild(el('button', { class: 'gw-slate', title: t('tools'), onclick: openToolsPanel, text: '🖨️' }));
+    var tg = el('button', { class: 'gw-fab-toggle', title: 'أدوات النظام الذكية — فتح/طي (ويغلق اللوحات المفتوحة)', text: '🧰' });
+    function fabCloseAll() { // v124: إغلاق كل لوحات النظام المفتوحة عبر أزرار الإغلاق الفعلية فقط — لا إزالة DOM إطلاقًا (اللوحة عنصر مفرد يُعاد استخدامه)
+      document.querySelectorAll('.gw-panel .gw-close').forEach(function (b) { try { b.click(); } catch (e) {} });
+      document.querySelectorAll('.gw-mask').forEach(function (m) { try { m.click(); } catch (e) {} });
+    }
+    tg.onclick = function () {
+      var open = fab.classList.toggle('gw-fab-collapsed') === false;
+      tg.textContent = open ? '✕' : '🧰';
+      if (!open) fabCloseAll(); // الطي = إغلاق كل شيء كما يتوقعه المستخدم من زر الإغلاق
+      try { localStorage.setItem('gw-fab-open', open ? '1' : '0'); } catch (e) {}
+    };
+    fab.appendChild(tg);
+    fab.appendChild(wrap);
+    try { if (localStorage.getItem('gw-fab-open') === '1') { fab.classList.remove('gw-fab-collapsed'); tg.textContent = '✕'; } } catch (e) {}
+    document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') { fabCloseAll(); } }); // v124: ESC يغلق اللوحات
+    document.body.appendChild(fab);
+  }
+
+  /* ================= v126: بوابة البيانات الخارجية الموحدة + مساعد المقابلات والتقييمات (الطور 10) ================= */
+  function openExtPanel() {
+    openPanel('🌐 بوابة البيانات الخارجية والمقابلات (v126)', function (body) {
