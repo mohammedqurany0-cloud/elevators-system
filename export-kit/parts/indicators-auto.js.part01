@@ -1,0 +1,147 @@
+#!/usr/bin/env node
+/* ============================================================
+   indicators-auto.js — محرك الأتمتة الكاملة للمؤشرات (v130)
+   ============================================================
+   الاستخدام:
+     node --experimental-sqlite indicators-auto.js <db> cycle '<json>'
+     node --experimental-sqlite indicators-auto.js <db> one '<json>'      {code, force?}
+     node --experimental-sqlite indicators-auto.js <db> history '<json>'  {code?, force?}
+     node --experimental-sqlite indicators-auto.js <db> toggle '<json>'   {code?, global?, on, holdDays?}
+     node --experimental-sqlite indicators-auto.js <db> status '{}'
+
+   ماذا يفعل — يجعل كل مؤشرات المخاطر (67) تعمل آليًا:
+   1) المؤشرات المربوطة بالبنك الدولي (12): قيمة حية mrnev + سلسلة تاريخية كاملة
+      2000..2026 تُخزّن كصفوف تاريخية تغذي التحليلات والتنبؤ.
+   2) المؤشرات الداخلية (5): تُحسب من قاعدة الشركة نفسها (المتأخرات، التجديد،
+      الطلب، تحديثات القوانين).
+   3) المؤشرات المقدَّرة آليًا (27): معادلات حتمية من محددات حية مخزنة (برنت، ذهب،
+      نحاس، ألمنيوم، صلب، مؤشر الدولار، الصرف، الماكرو) — تُوسم «تقدير آلي» بشفافية.
+   4) القيمة اليدوية محترمة دائمًا: أي قيمة يدوية أحدث من holdDays (افتراضي 30 يومًا)
+      تمنع الكتابة الآلية فوقها — وكل مؤشر يمكن ضبطه «يدوي فقط» بإيقاف آلي مستقل.
+   5) المؤشرات المُخفية سابقًا (v124 prune) تُعاد للنشاط تلقائيًا عند نجاح قيمة آلية.
+   الكتابة في RiskIndicatorValue بمصدر AUTO — لا حذف أبدًا ولا لمس يدوي.
+   الحالة تُخزن في Setting (riskAutoLast:*) وفي logs/indicators-auto-state.json.
+   ============================================================ */
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+
+/* ================= كتالوج الأتمتة — 44 مؤشرًا غير مربوط مصدرًا حيًا =================
+   method: 'WB' استيراد حقيقي (البنك الدولي) | 'INTERNAL' حساب من قاعدة الشركة | 'EST' تقدير آلي من محددات حية مخزنة
+   wb: رمز البنك الدولي | deficit: القيمة = سالب المقياس الأصلي (عجز موجب) | pct: نسبة مئوية من percentile */
+const AUTO_CATALOG = [
+  { code: 'ECO_CORE_INFL',   nameAr: 'التضخم الجوهري (Core)',                 cat: 'ECONOMIC', sub: 'أسعار', unit: '%', dir: 'HIGHER_WORSE', w: 1.5, g: 10, y: 16, method: 'WB',  wb: 'FP.CPI.TOTL.ZG', note: 'آليًا من البنك الدولي: التضخم العام (أقرب مقيس رسمي للجوهري)' },
+  { code: 'ECO_CBE_RATE',    nameAr: 'معدل الفائدة الأساسي',                   cat: 'ECONOMIC', sub: 'نقدي', unit: '%', dir: 'HIGHER_WORSE', w: 2, g: 14, y: 24, method: 'WB',  wb: 'FR.INR.RINR', note: 'آليًا من البنك الدولي: سعر الفائدة الحقيقي (بديل آلي للمعدل الاسمي للإيداع غير المتاح مجانًا)' },
+  { code: 'ECO_RESERVES',    nameAr: 'الاحتياطي النقدي الأجنبي',               cat: 'ECONOMIC', sub: 'خارجي', unit: 'مليار دولار', dir: 'HIGHER_BETTER', w: 1.5, g: 45, y: 30, method: 'WB',  wb: 'FI.RES.TOTL.CD', scale: 1e-9, note: 'آليًا من البنك الدولي: الاحتياطي الكلي (مليار دولار)' },
+  { code: 'ECO_RATING',      nameAr: 'التصنيف الائتماني السيادي (رقمي)',      cat: 'ECONOMIC', sub: 'خارجي', unit: 'من 1 (الأعلى) إلى 22', dir: 'HIGHER_WORSE', w: 1.5, g: 10, y: 16, method: 'EST', note: 'تقدير آلي من متوسط رتب الحكم العالمية (الاستقرار/الفعالية/القانون/الفساد)' },
+  { code: 'ECO_PMI',         nameAr: 'مؤشر مديري المشتريات PMI',              cat: 'ECONOMIC', sub: 'نشاط', unit: 'نقطة (50 = الحياد)', dir: 'HIGHER_BETTER', w: 1, g: 50, y: 45, method: 'EST', note: 'تقدير آلي من نمو الناتج والصناعة والإنشاءات (الماكرو المخزن)' },
+  { code: 'ECO_DEBT',        nameAr: 'الدين العام إلى الناتج المحلي',          cat: 'ECONOMIC', sub: 'مالية عامة', unit: '%', dir: 'HIGHER_WORSE', w: 1, g: 80, y: 95, method: 'WB',  wb: 'GC.DOD.TOTL.GD.ZS', note: 'آليًا من البنك الدولي' },
+  { code: 'ECO_CABAL',       nameAr: 'عجز الحساب الجاري',                     cat: 'ECONOMIC', sub: 'خارجي', unit: '% من الناتج', dir: 'HIGHER_WORSE', w: 1, g: 3, y: 6, method: 'WB',  wb: 'BN.CAB.XOKA.GD.ZS', deficit: true, note: 'آليًا من البنك الدولي — العجز يُخزن موجبًا' },
+  { code: 'ECO_BUDGET',      nameAr: 'عجز الموازنة العامة',                   cat: 'ECONOMIC', sub: 'مالية عامة', unit: '% من الناتج', dir: 'HIGHER_WORSE', w: 1, g: 6, y: 9, method: 'WB',  wb: ['GC.BAL.CASH.GD.ZS', 'GC.NLD.TOTL.GD.ZS'], deficit: true, note: 'آليًا من البنك الدولي — العجز يُخزن موجبًا (الرمز الأول ثم البديل)' },
+  { code: 'ECO_FREIGHT',     nameAr: 'تكلفة الشحن الحاويات العالمية',         cat: 'ECONOMIC', sub: 'لوجستيات', unit: 'دولار (حاوية 40 قدمًا)', dir: 'HIGHER_WORSE', w: 1, g: 2500, y: 4000, method: 'EST', note: 'تقدير آلي من برنت ومؤشر الدولار والنحاس (لا يوجد مصدر مجاني مباشر لمؤشر دروري)' },
+  { code: 'ECO_ELECTRICITY', nameAr: 'نمو أسعار الكهرباء والطاقة للمصانع',    cat: 'ECONOMIC', sub: 'طاقة', unit: '% سنويًا', dir: 'HIGHER_WORSE', w: 1, g: 5, y: 15, method: 'EST', note: 'تقدير آلي: التضخم العام + 2.5 نقطة (خطة رفع دعم الطاقة أعلى من التضخم العام تاريخيًا)' },
+  { code: 'ECO_FX_SPREAD',   nameAr: 'الفارق مع السوق الموازي',               cat: 'ECONOMIC', sub: 'صرف', unit: '%', dir: 'HIGHER_WORSE', w: 1, g: 1, y: 5, method: 'EST', note: 'لا مصدر حي للسوق الموازي — القيمة الآلية الافتراضية صفر (توحد السوقين) ويمكن تعديلها يدويًا' },
+  { code: 'ECO_M2',          nameAr: 'نمو السيولة النقدية M2',                cat: 'ECONOMIC', sub: 'نقدي', unit: '% سنويًا', dir: 'HIGHER_WORSE', w: 1, g: 15, y: 25, method: 'WB',  wb: 'FM.LBL.BMNY.ZG', note: 'آليًا من البنك الدولي: نمو المعروض النقدي العريض' },
+  { code: 'ECO_NPL',         nameAr: 'القروض المتعثرة في الجهاز المصرفي',     cat: 'ECONOMIC', sub: 'مالية', unit: '%', dir: 'HIGHER_WORSE', w: 1, g: 5, y: 10, method: 'WB',  wb: ['FB.AST.NPER.ZS', 'FB.BNK.NPER.ZS'], note: 'آليًا من البنك الدولي (السلسلة تتوقف تحديثها سنوات أحيانًا — تاريخ آخر قيمة يظهر في التفصيل)' },
+  { code: 'ECO_CUST_LATE',   nameAr: 'نسبة المتأخرات من المستحقات (شركتك)',   cat: 'ECONOMIC', sub: 'داخلي', unit: '%', dir: 'HIGHER_WORSE', w: 2, g: 10, y: 25, method: 'INTERNAL', note: 'تُحسب آليًا من أقساط التحصيل في قاعدتك: متأخر ÷ إجمالي المتبقي' },
+  { code: 'GEO_GPR',         nameAr: 'مؤشر المخاطر الجيوسياسية العالمي GPR',  cat: 'GEOPOLITICAL', sub: 'عالمي', unit: 'نقطة (متوسط التاريخي ~100)', dir: 'HIGHER_WORSE', w: 2, g: 120, y: 200, method: 'EST', note: 'تقدير آلي من دفعات الذهب والبرنت فوق متوسطها 6 أشهر (وكيل النفور من المخاطرة)' },
+  { code: 'GEO_REDSEA',      nameAr: 'مخاطر الملاحة بالبحر الأحمر وقناة السويس', cat: 'GEOPOLITICAL', sub: 'إقليمي', unit: 'من 100', dir: 'HIGHER_WORSE', w: 2, g: 30, y: 60, method: 'EST', note: 'تقدير آلي من دفعة برنت فوق متوسطها 6 أشهر + تقدير الشحن' },
+  { code: 'GEO_REGION',      nameAr: 'التوترات الإقليمية المحيطة',            cat: 'GEOPOLITICAL', sub: 'إقليمي', unit: 'من 100', dir: 'HIGHER_WORSE', w: 1.5, g: 40, y: 65, method: 'EST', note: 'تقدير آلي من دفعة برنت والذهب فوق متوسطهما 6 أشهر' },
+  { code: 'GEO_TRADEWAR',    nameAr: 'الحروب التجارية والرسوم الجمركية',      cat: 'GEOPOLITICAL', sub: 'تجارة', unit: 'من 100', dir: 'HIGHER_WORSE', w: 1.5, g: 40, y: 65, method: 'EST', note: 'تقدير آلي من دفعات مؤشر الدولار والصلب والألمنيوم' },
+  { code: 'GEO_SANCTION',    nameAr: 'تعثر التوريد بعقوبات أو قيود تصدير',    cat: 'GEOPOLITICAL', sub: 'تجارة', unit: 'من 100', dir: 'HIGHER_WORSE', w: 1.5, g: 25, y: 50, method: 'EST', note: 'تقدير آلي من دفعات النحاس والألمنيوم (معادن خاضعة لقيود)' },
+  { code: 'GEO_SUPPLY',      nameAr: 'اضطراب سلاسل الإمداد العالمي GSCPI',    cat: 'GEOPOLITICAL', sub: 'إمداد', unit: 'انحراف معياري (0 = طبيعي)', dir: 'HIGHER_WORSE', w: 1.5, g: 0.5, y: 1.5, method: 'EST', note: 'تقدير آلي من دفعات النحاس والصلب والشحن — بمقياس انحراف معياري' },
+  { code: 'GEO_ENERGY',      nameAr: 'اضطراب أسواق الطاقة الدولية',           cat: 'GEOPOLITICAL', sub: 'طاقة', unit: 'من 100', dir: 'HIGHER_WORSE', w: 1, g: 40, y: 65, method: 'EST', note: 'تقدير آلي مستقيم من مستوى برنت الحالي' },
+  { code: 'GEO_CYBER',       nameAr: 'التهديدات السيبرانية للشركات',          cat: 'GEOPOLITICAL', sub: 'تقني', unit: 'من 100', dir: 'HIGHER_WORSE', w: 1, g: 40, y: 65, method: 'EST', note: 'تقدير آلي: أساس 45 يتعدل بدفعة الذهب (النفور من المخاطرة العام)' },
+  { code: 'GEO_FXWARS',      nameAr: 'مخاطر أسواق العملات الناشئة',           cat: 'GEOPOLITICAL', sub: 'صرف', unit: 'من 100', dir: 'HIGHER_WORSE', w: 1, g: 40, y: 65, method: 'EST', note: 'تقدير آلي من دفعة مؤشر الدولار وتقلب الدولار/الجنيه' },
+  { code: 'GEO_CHINA',       nameAr: 'اضطرابات توريد المكونات الآسيوية',      cat: 'GEOPOLITICAL', sub: 'إمداد', unit: 'من 100', dir: 'HIGHER_WORSE', w: 1.5, g: 35, y: 60, method: 'EST', note: 'تقدير آلي من دفعات الألمنيوم والنحاس والشحن' },
+  { code: 'GEO_INSURANCE',   nameAr: 'أقساط الشحن والتأمين البحري',           cat: 'GEOPOLITICAL', sub: 'لوجستيات', unit: 'من 100', dir: 'HIGHER_WORSE', w: 1, g: 35, y: 60, method: 'EST', note: 'تقدير آلي مستقيم من تقدير تكلفة الشحن' },
+  { code: 'POL_STAB',        nameAr: 'الاستقرار السياسي والحكومي',            cat: 'POLITICAL', sub: 'حكم', unit: 'من 100 (أعلى أفضل)', dir: 'HIGHER_BETTER', w: 1.5, g: 70, y: 50, method: 'WB',  wb: 'GOV_WGI_PV.SC', src3: true, note: 'آليًا من البنك الدولي: درجة الاستقرار السياسي 0-100 (مؤشرات الحكم العالمية WGI)' },
+  { code: 'POL_EFFECT',      nameAr: 'فعالية الحكومة وجودة التنظيم',          cat: 'POLITICAL', sub: 'حكم', unit: 'من 100 (أعلى أفضل)', dir: 'HIGHER_BETTER', w: 1, g: 65, y: 45, method: 'WB',  wb: 'GOV_WGI_GE.SC', src3: true, note: 'آليًا من البنك الدولي: درجة فعالية الحكومة 0-100 (WGI)' },
+  { code: 'POL_RULE',        nameAr: 'سيادة القانون وإنفاذ العقود',           cat: 'POLITICAL', sub: 'قانون', unit: 'من 100 (أعلى أفضل)', dir: 'HIGHER_BETTER', w: 1.5, g: 65, y: 45, method: 'WB',  wb: 'GOV_WGI_RL.SC', src3: true, note: 'آليًا من البنك الدولي: درجة سيادة القانون 0-100 (WGI)' },
+  { code: 'POL_CORR',        nameAr: 'مدركات الفساد وتكلفة الامتثال',         cat: 'POLITICAL', sub: 'حكم', unit: 'من 100 (أعلى أفضل)', dir: 'HIGHER_BETTER', w: 1, g: 45, y: 30, method: 'WB',  wb: 'GOV_WGI_CC.SC', src3: true, note: 'آليًا من البنك الدولي: درجة مكافحة الفساد 0-100 (WGI)' },
+  { code: 'POL_TAXCHURN',    nameAr: 'تقلب السياسات الضريبية والجمركية',      cat: 'POLITICAL', sub: 'تشريع', unit: 'من 100', dir: 'HIGHER_WORSE', w: 1.5, g: 35, y: 60, method: 'INTERNAL', note: 'تُحسب آليًا من تحديثات القوانين الضريبية/الجمركية في آخر 12 شهرًا بقاعدتك' },
+  { code: 'POL_LABORCHURN',  nameAr: 'تغيرات قانون العمل والتأمينات',         cat: 'POLITICAL', sub: 'تشريع', unit: 'من 100', dir: 'HIGHER_WORSE', w: 1, g: 35, y: 60, method: 'INTERNAL', note: 'تُحسب آليًا من تحديثات قوانين العمل/التأمينات/الأجور في آخر 12 شهرًا' },
+  { code: 'POL_ELECT',       nameAr: 'قرب الدورات الانتخابية والتحولات',      cat: 'POLITICAL', sub: 'دورة', unit: 'من 100', dir: 'HIGHER_WORSE', w: 1, g: 35, y: 60, method: 'EST', note: 'تقدير آلي من جدول الدورات الانتخابية المعلنة — المواعيد قابلة للتعديل اليدوي' },
+  { code: 'POL_EXPRO',       nameAr: 'مخاطر المساس بالملكية أو التأميم',      cat: 'POLITICAL', sub: 'ملكية', unit: 'من 100', dir: 'HIGHER_WORSE', w: 1, g: 20, y: 45, method: 'EST', note: 'تقدير آلي عكسي من رتبة سيادة القانون (قانون أضعف = خطر أعلى)' },
+  { code: 'POL_PERMITS',     nameAr: 'استقرار التراخيص واشتراطات البناء',     cat: 'POLITICAL', sub: 'تنظيم', unit: 'من 100 (أعلى أفضل)', dir: 'HIGHER_BETTER', w: 1.5, g: 65, y: 45, method: 'EST', note: 'تقدير آلي من رتبة فعالية الحكومة' },
+  { code: 'POL_FXCTRL',      nameAr: 'تشدد ضوابط التحويل والاعتمادات',        cat: 'POLITICAL', sub: 'نظام', unit: 'من 100', dir: 'HIGHER_WORSE', w: 2, g: 35, y: 60, method: 'EST', note: 'تقدير آلي من مستوى الاحتياطي الأجنبي + دفعة مؤشر الدولار' },
+  { code: 'SEC_DEMAND',      nameAr: 'نمو الطلب على المصاعد الجديدة',         cat: 'SECTOR', sub: 'سوق', unit: '% سنويًا', dir: 'HIGHER_BETTER', w: 1.5, g: 8, y: 4, method: 'INTERNAL', note: 'تُحسب آليًا من نمو مقايساتك آخر 90 يومًا مقابل 90 سابقًا' },
+  { code: 'SEC_IMPORT',      nameAr: 'الاعتماد على المكونات المستوردة',       cat: 'SECTOR', sub: 'توريد', unit: '% من التكلفة', dir: 'HIGHER_WORSE', w: 1.5, g: 40, y: 70, method: 'EST', note: 'تقدير آلي: أساس القطاع 55% يتعدل بضغوط ضوابط الصرف' },
+  { code: 'SEC_COMP',        nameAr: 'المنافسة السعرية في سوق المصاعد',       cat: 'SECTOR', sub: 'سوق', unit: 'من 100', dir: 'HIGHER_WORSE', w: 1, g: 50, y: 75, method: 'INTERNAL', note: 'تُحسب آليًا من نسبة المقايسات المحولة لعقود (معدل الفوز)' },
+  { code: 'SEC_CODE',        nameAr: 'تغيرات كود المصاعد والاشتراطات',        cat: 'SECTOR', sub: 'تنظيم', unit: 'من 100', dir: 'HIGHER_WORSE', w: 1, g: 30, y: 55, method: 'EST', note: 'تقدير آلي من دورة تحديث الكود (4 سنوات من آخر إصدار 2022)' },
+  { code: 'SEC_SKILLS',      nameAr: 'ندرة فنيي المصاعد المهرة',              cat: 'SECTOR', sub: 'عمالة', unit: 'من 100', dir: 'HIGHER_WORSE', w: 1.5, g: 40, y: 65, method: 'EST', note: 'تقدير آلي: أساس 50 يتعدل بنمو طلب الصيانة الداخلي' },
+  { code: 'SEC_FXEXPO',      nameAr: 'تعرض التكاليف لعملات التوريد',          cat: 'SECTOR', sub: 'صرف', unit: 'من 100', dir: 'HIGHER_WORSE', w: 1.5, g: 40, y: 65, method: 'EST', note: 'تقدير آلي من نسب الاعتماد على الاستيراد' },
+  { code: 'SEC_STEEL',       nameAr: 'سعر حديد التسليح محليًا',               cat: 'SECTOR', sub: 'مواد', unit: 'جنيه/طن', dir: 'HIGHER_WORSE', w: 1, g: 45000, y: 55000, method: 'EST', note: 'تقدير آلي: الصلب العالمي × الصرف × هامش تحويل محلي 1.32' },
+  { code: 'SEC_RENEWAL',     nameAr: 'معدل تجديد عقود الصيانة',               cat: 'SECTOR', sub: 'داخلي', unit: '%', dir: 'HIGHER_BETTER', w: 1.5, g: 85, y: 70, method: 'INTERNAL', note: 'تُحسب آليًا من عقودك: المجدد ÷ المنتهي في آخر 12 شهرًا' },
+  { code: 'SEC_AUTOMATION',  nameAr: 'أتمتة الصناعة والذكاء الاصطناعي',       cat: 'SECTOR', sub: 'تقني', unit: 'درجة 1-10', dir: 'HIGHER_WORSE', w: 1, g: 4, y: 6, method: 'EST', note: 'تقدير آلي من زخم أسهم صانعي المصاعد (أوتس/كونه) فوق متوسطها 6 أشهر' },
+];
+const AUTO_BY_CODE = {};
+AUTO_CATALOG.forEach((d) => { AUTO_BY_CODE[d.code] = d; });
+
+/* ================= أدوات عامة ================= */
+const round = (v, n) => { const p = Math.pow(10, n || 4); return Math.round(Number(v) * p) / p; };
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const fin = (v) => (typeof v === 'number' && Number.isFinite(v));
+function openDb(dbPath, readOnly) {
+  const { DatabaseSync } = require('node:sqlite');
+  return new DatabaseSync(dbPath, readOnly ? { readOnly: true } : {});
+}
+function tableExists(db, t) {
+  const r = db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name = ?").get(t);
+  return !!r;
+}
+function colExists(db, t, c) {
+  try { return db.prepare('PRAGMA table_info(' + t + ')').all().some((x) => x.name === c); } catch (e) { return false; }
+}
+async function jget(url, timeoutMs) {
+  const r = await fetch(url, { signal: AbortSignal.timeout(timeoutMs || 20000), cache: 'no-store', headers: { 'User-Agent': 'ElevatorsSystem/130 (+local)' } });
+  if (!r.ok) throw new Error('HTTP ' + r.status + ' من ' + new URL(url).host);
+  return r.json();
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/* ================= قراءة المخزون الحي من القاعدة ================= */
+function getSetting(db, key, dflt) {
+  try { const r = db.prepare('SELECT value FROM Setting WHERE key = ?').get(key); return r && r.value !== null && r.value !== undefined ? String(r.value) : dflt; } catch (e) { return dflt; }
+}
+function setSetting(db, key, value) {
+  const now = new Date().toISOString();
+  const hasUpd = colExists(db, 'Setting', 'updatedAt');
+  const v = String(value).slice(0, 4000);
+  const ex = db.prepare('SELECT key FROM Setting WHERE key = ?').get(key);
+  if (ex) {
+    db.prepare('UPDATE Setting SET value = ?' + (hasUpd ? ', updatedAt = ?' : '') + ' WHERE key = ?').run(v, ...(hasUpd ? [now] : []), key);
+  } else {
+    const id = 'sauto-' + key.replace(/[^A-Za-z0-9]/g, '').slice(0, 42) + '-' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36);
+    if (hasUpd) db.prepare('INSERT INTO Setting (id, key, value, updatedAt) VALUES (?,?,?,?)').run(id, key, v, now);
+    else db.prepare('INSERT INTO Setting (id, key, value) VALUES (?,?,?)').run(id, key, v);
+  }
+}
+function latestLive(db, symbol) { // آخر قيمة حية مخزنة (LIVE_*)
+  try {
+    const r = db.prepare("SELECT value, date, source FROM EconomicIndicator WHERE symbol = ? AND value IS NOT NULL ORDER BY date DESC, createdAt DESC LIMIT 1").get('LIVE_' + symbol);
+    return r ? { value: Number(r.value), date: r.date, source: r.source || '' } : null;
+  } catch (e) { return null; }
+}
+function liveHistory(db, symbol, n) { // آخر n نقطة تاريخية للرمز مرتبة تصاعديًا
+  try {
+    const rows = db.prepare("SELECT value, date FROM EconomicIndicator WHERE symbol = ? AND value IS NOT NULL ORDER BY date DESC LIMIT ?").all('LIVE_' + symbol, Math.max(n * 3, 30) | 0);
+    return rows.map((r) => ({ value: Number(r.value), date: String(r.date).slice(0, 10) })).filter((x) => fin(x.value)).sort((a, b) => (a.date < b.date ? -1 : 1)).slice(-n);
+  } catch (e) { return []; }
+}
+function macroLatest(db, key, country) {
+  try {
+    const r = db.prepare('SELECT value, year FROM MacroSeries WHERE key = ? AND country = ? ORDER BY year DESC LIMIT 1').get(key, country || 'EGY');
+    return r ? { value: Number(r.value), year: r.year } : null;
+  } catch (e) { return null; }
+}
+function riskLatest(db, code) {
+  try {
+    const ind = db.prepare('SELECT id FROM RiskIndicator WHERE code = ?').get(code);
+    if (!ind) return null;
+    const r = db.prepare('SELECT value, date, source FROM RiskIndicatorValue WHERE indicatorId = ? AND value IS NOT NULL ORDER BY date DESC LIMIT 1').get(ind.id);
+    return r ? { value: Number(r.value), date: String(r.date).slice(0, 10), source: r.source || '' } : null;
+  } catch (e) { return null; }
+}
+function spikePct(hist, win) { // دفعة آخر قيمة فوق متوسط نافذة سابقة — كسر مئوي (0 = بلا دفعة)
