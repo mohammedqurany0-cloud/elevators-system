@@ -1,9 +1,9 @@
 {
- "generator": "export-kit v132.0",
+ "generator": "export-kit v133.0",
  "repo": "mohammedqurany0-cloud/elevators-system",
  "branch": "main",
- "version": "132.0",
- "note": "v132: إصدار توثيقي خالص — التقرير النهائي للتحقق (بصمات SHA حية + نتائج الاختبار الحي للمؤشرات 40/40 ومحرك الرواتب 20/20 وكشف الصرف + بروتوكول التحقق البتّي) + دليل تصدير v132 + رأس v132 فوق README بلا حذف؛ لا تغيير على أي وظيفة من وظائف v131، والتشغيل الكامل يبقى عبر elevators-system-v131.zip؛ README في الريمو يحمل رأس v132 بينما نسخة الحزمة تبقى بتوثيق v131؛ البصمات هي الحقيقة المطلقة (manifest.json ذاته خارج القائمة لأنه لا يمكن بصمه ذاتيًا)",
+ "version": "133.0",
+ "note": "v133: الاستيراد والمزامنة الكاملة من الموقعين — نوع جديد hanyhassan-report-page يقرأ قاعدة العملاء الحية C0 (167 عميلًا بحقول التعاقد) من صفحة التقرير المنشورة ويدمجها مع customers.json الحية (3 جدد + 109 تعديلات) بالكود — C0 يفوز مع الاحتفاظ برابط الخريطة، ولا حذف تلقائي أبدًا؛ الكتابة عبر ioImport upsert بجدول Customer ودليل فريد code بمعاملة واحدة وصلاحية مدير وحماية SSRF؛ الصفحة المستقلة المزامنة-مع-الموقعين.html بثلاثة مسارات تطبيق؛ gateway.js وenhance.js المرقّيان تسليمهما عبر الحزمة كما هو مقرر منذ v131 وبصماتهما الجديدة موثقة وتتحقق من داخل الحزمة؛ نسخ الموقعين المدمجة حُدّثت للنسخ الحية + لقطات أوفلاين؛ اختبار حي 6/6 على الكود المشحون نفسه؛ التقرير-النهائي-للتحقق-v131.md والوثائق السابقة كما هي؛ البصمات هي الحقيقة المطلقة (manifest.json ذاته خارج القائمة لأنه لا يمكن بصمه ذاتيًا)",
  "files": [
   {
    "path": ".gitignore",
@@ -13,8 +13,8 @@
   },
   {
    "path": "GITHUB-EXPORT.md",
-   "bytes": 4412,
-   "blobSha1": "05d598f556ef1f639f02cefe77c284e214724e1f",
+   "bytes": 4779,
+   "blobSha1": "fc4f06e5ed6df0ab9eee503ab4b2c24a710d090b",
    "delivery": "repo"
   },
   {
@@ -25,9 +25,9 @@
   },
   {
    "path": "README.md",
-   "bytes": 27194,
-   "blobSha1": "0de81af031f8a23c02fbf7c9f01e3d4049e25b6c",
-   "delivery": "zip"
+   "bytes": 24951,
+   "blobSha1": "5464b538198bb641beccde3055faf69f5211e18a",
+   "delivery": "repo"
   },
   {
    "path": "reassemble.mjs",
@@ -217,14 +217,14 @@
   },
   {
    "path": "gateway.js",
-   "bytes": 330724,
-   "blobSha1": "b02f2f19098025b5f56993a4fbab781bdb2184f3",
+   "bytes": 336953,
+   "blobSha1": "53c0443b90ab426dfddc61ce212ede3ce4ea9ab2",
    "delivery": "zip"
   },
   {
    "path": "enhance.js",
-   "bytes": 317962,
-   "blobSha1": "ecde2abfb848aca7c836e3aa1d6c202de6b6b74e",
+   "bytes": 318401,
+   "blobSha1": "8b477d5cfae339ce6c414d8e15f141f5fb6a814d",
    "delivery": "zip"
   },
   {
@@ -241,14 +241,14 @@
   },
   {
    "path": "site/estimates.html",
-   "bytes": 67836,
-   "blobSha1": "ad76dc18fd160cecceefa9304ac3397a3e6bbcf0",
+   "bytes": 66900,
+   "blobSha1": "ec0af38a310671fc033cb3a2b8b34f2ee23bfa6c",
    "delivery": "zip"
   },
   {
    "path": "site/report/index.html",
-   "bytes": 116507,
-   "blobSha1": "8f939bc62dfb1dc9f9cf8f060cdb4c9e576943dd",
+   "bytes": 120975,
+   "blobSha1": "4ff0774c98d7ca2c26c11efcaf5be6aeff41cafb",
    "delivery": "zip"
   },
   {
@@ -261,6 +261,48 @@
    "path": "التقرير-النهائي-للتحقق-v131.md",
    "bytes": 14916,
    "blobSha1": "368e9b45bf29c0be4bb600449b19f733eede9f15",
+   "delivery": "repo"
+  },
+  {
+   "path": "site/customers.json",
+   "bytes": 21303,
+   "blobSha1": "348e292a937925694376e87b90c32bb2684f5d7b",
+   "delivery": "zip"
+  },
+  {
+   "path": "site/prices.json",
+   "bytes": 10470,
+   "blobSha1": "b6f90e4cd88ceadf1b13c920f809fbb3a1661e4c",
+   "delivery": "zip"
+  },
+  {
+   "path": "المزامنة-مع-الموقعين.html",
+   "bytes": 17028,
+   "blobSha1": "035820ba89ea66e23d70f6d525f6c4c78085e88e",
+   "delivery": "repo"
+  },
+  {
+   "path": "PATCH-NOTES-v133.md",
+   "bytes": 7412,
+   "blobSha1": "c1deedb0034efac337511d1006f6a0c247ffebfa",
+   "delivery": "repo"
+  },
+  {
+   "path": "الفحص-الشامل-v133.md",
+   "bytes": 6780,
+   "blobSha1": "a73d36352a388c83bfc358bbff71b8f1e2ef29ab",
+   "delivery": "repo"
+  },
+  {
+   "path": "مراجعة-مجلس-الأمناء-v133.md",
+   "bytes": 5026,
+   "blobSha1": "6d4d99d8405443ae2ac1e21159cb0629a4c8601a",
+   "delivery": "repo"
+  },
+  {
+   "path": "خطة-التطوير-الجديدة-v133.md",
+   "bytes": 5121,
+   "blobSha1": "b61c668d53c0b8b9832ba386d1dfbb9f3dc492ed",
    "delivery": "repo"
   }
  ]
